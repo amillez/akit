@@ -18,7 +18,7 @@ Pick one, and say which:
 
 - **clean**: every feature got source and live coverage; nothing worth shipping. No branch, no PR.
 - **changed**: one PR ships proven doc, harness, or map corrections.
-- **blocked**: coverage could not finish or a proven fix could not ship safely. Say exactly what blocked it.
+- **blocked**: coverage could not finish or a proven fix could not ship safely. Say exactly what blocked it. Only the docs-only PR in step 6 may ship.
 
 ## Edit scope
 
@@ -38,6 +38,6 @@ Only edit the verification skill's own directory (its SKILL.md, features/, and a
 
 5. **Triage.** Wrong or missing user-POV description → doc drift, fix it. Working behavior the harness or app CLI can't drive → harness gap, fix it; a harness fix follows the same helpers rule as generation (scripts executable, invocation documented in the skill body). App behavior that's actually broken → product gap; record it for the user, keep it out of this PR.
 
-6. **Ship or stop.** For changed: one PR of proven corrections, re-read every changed file first. For clean or blocked: no PR, report the outcome and the coverage honestly.
+6. **Ship or stop.** For changed: one PR of proven corrections, re-read every changed file first. For clean: no PR. For blocked: a PR may ship only when the change is docs-only and verified statically against source. Its body cites the exact source lines checked and says "runtime unproven: <why blocked>" in Proof. Code or script changes ship nothing on a blocked pass. For clean or blocked, report the outcome and the coverage honestly.
 
 Keep concise run notes (features covered, unreachable prerequisites, confirmed drift, outcome) in a scratch location; don't commit them.

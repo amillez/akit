@@ -113,12 +113,14 @@ orca orchestration worker-start \
 # While any worker is live, keep a check --wait pending (foreground loop or a
 # background Bash that wakes you). Never end your turn without one.
 # Cap foreground waits at 590000 ms (Bash tool foreground cap is 600000).
-# Longer waits: run in the background and poll, or see orca skills get orchestration --full.
+# Longer waits: run in the background per the wait rules below, or see orca skills get orchestration --full.
 orca orchestration check --wait --types worker_done,escalation,question --timeout-ms 590000 --json
 orca orchestration check --ack <deliveryId> --wait --types worker_done,escalation,question --timeout-ms 590000 --json
 ```
 
 Drive runs with `run-create` and `worker-start` (with `--from <handle>` on create), never `orca orchestration run`, `run-stop`, or `coordinator-start`. Completion is `worker_done` with `--outcome`, taskId, and dispatchId. After accept, `worker-release` (or `worker-retain` for debug).
+
+Never wait on `pgrep -f` with a pattern that also appears in the waiting command. Two waiting shells match each other, so the wait never ends. By default, save the job's PID to a file (`<command> & echo $! > <pid-file>`) and run `wait "$(cat <pid-file>)"` in the same shell. From another shell, where `wait` cannot see the job, fall back to the bracket trick, `pgrep -f '[g]radle-wrapper'`. A worker with a live background job, or an idle prompt that says "N shells still running", is busy. Never treat it as settled.
 
 Runtime ownership and the DAG live in Orca. Prompt text alone is not a substitute for Dispatches.
 

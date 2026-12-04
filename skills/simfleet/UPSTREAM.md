@@ -29,3 +29,4 @@ Attribution: the rules, the lane recipe, and `references/api.md` are Vishesh Rah
 11. **Argent precedence.** A rule says simfleet claims and its named `xcrun simctl` operations, run only on devices you claimed (or booted, with the server down), win over Argent's installer rules ("prefer running devices", "never use `xcrun simctl`"), and links the matching amillez-mode Non-negotiables trigger.
 12. **Version pin.** Setup installs `simfleet@0.1.1`, the version in Source and `README.md`, in both the `bun add -g` and `bunx` forms. Upstream leaves both unpinned.
 13. **avdslim gotcha.** A rule warns that `avdslim tune-avd --help` applies the tune and purges snapshots instead of printing help.
+14. **Build waits.** The lane section says how to wait on a background build (PID file plus `wait`, bracketed `pgrep -f` as the fallback) and when a session is busy. It links the full rule in `orchestrate-agents`.
