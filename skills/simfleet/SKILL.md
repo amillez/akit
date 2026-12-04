@@ -118,7 +118,11 @@ Lane creation fails rather than stealing a worktree, device, or occupied port. I
 not ready, read `simfleet lane log <lane-id>` and fix the actual Metro error while keeping the lease.
 
 Parallel agents each own exactly one worktree, device, and lane. `native ensure` may be called
-concurrently (one build, everyone reuses it).
+concurrently (one build, everyone reuses it). To wait on a build you run in the background, use a PID
+file plus `wait <pid>`, or `pgrep -f '[g]radle-wrapper'` from another shell. Never use a `pgrep -f`
+pattern that also appears in the waiting command. While the build is live, or an idle prompt says "N
+shells still running", the session is busy, not settled. The full rule is in
+[orchestrate-agents](../orchestrate-agents/SKILL.md#preferred-supervised-orca-loop).
 
 Android devices are addressed by AVD name (the `emulator-5554` serial only exists while running).
 Android lanes are debug-only. `lane launch` sets up `adb reverse` and opens the dev client, which must

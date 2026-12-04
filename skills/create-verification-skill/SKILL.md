@@ -56,4 +56,4 @@ Run its own instructions end to end once: run the app CLI's `--help` and one `--
 
 ## 5. Offer the maintenance loop
 
-Point the user at `/maintain-verification-skill` for keeping the map, harness, and app CLI honest as the app changes. Propose a weekly scheduled routine that runs it against this repo and opens a PR only when the outcome is `changed`. Offer it; don't set it up unasked.
+Point the user at `/maintain-verification-skill` for keeping the map, harness, and app CLI honest as the app changes. Propose a weekly scheduled routine that runs it against this repo and opens a PR only when that skill's **Ship or stop** step allows one. Offer it; don't set it up unasked.
