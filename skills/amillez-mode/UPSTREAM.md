@@ -8,8 +8,8 @@
 | --- | --- |
 | Repo | https://github.com/cursor/plugins |
 | Path | `pstack/` (`pstack/skills/poteto-mode/`, `pstack/skills/principle-*/`, siblings) |
-| Pinned commit | `0b46ec399d55f2829e88822998f53b84944837d3` (2026-11-19 22:12 +00:00). Last checked against `origin/main` on 2026-11-23. |
-| Version | pstack `0.15.46` (`pstack/.cursor-plugin/plugin.json` and the root `pstack/plugin.json`) |
+| Pinned commit | `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb` (2026-12-04 02:00 +00:00). Last checked against `origin/main` on 2026-12-07. |
+| Version | pstack `0.15.51` (`pstack/.cursor-plugin/plugin.json` and the root `pstack/plugin.json`) |
 | License | MIT, Copyright (c) 2026 Lauren Tan. Full text in [`LICENSE-pstack`](LICENSE-pstack), copied byte-for-byte from `pstack/LICENSE`. |
 
 Attribution: the principles and any playbook text marked KEEP are poteto's (Lauren Tan) work under MIT. Keep `LICENSE-pstack` next to every vendored file.
@@ -171,7 +171,7 @@ KEEP = near-verbatim. ADAPT = ported with our remaps. DROP = not ported (reason)
 Run during the weekly pstack revisit (see ai-eng-practices `playbooks/steal-from-pstack.md`).
 
 ```bash
-PIN=0b46ec399d55f2829e88822998f53b84944837d3
+PIN=aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb
 git clone --filter=blob:none https://github.com/cursor/plugins /tmp/cursor-plugins 2>/dev/null \
   || git -C /tmp/cursor-plugins fetch origin main
 cd /tmp/cursor-plugins
@@ -182,7 +182,7 @@ git log --oneline "$PIN"..origin/main -- pstack/skills/poteto-mode pstack/skills
   pstack/skills/show-me-your-work pstack/skills/typescript-best-practices \
   pstack/skills/create-verification-skill pstack/skills/maintain-verification-skill \
   pstack/skills/create-formal-verification-skill pstack/skills/maintain-formal-verification-skill \
-  pstack/skills/statechart pstack/LICENSE
+  pstack/skills/statechart pstack/skills/reframe pstack/skills/no-prose pstack/LICENSE
 git diff --stat "$PIN"..origin/main -- pstack/skills/poteto-mode pstack/skills/principle-\* \
   pstack/skills/unslop pstack/skills/sharpen pstack/skills/technical-writing pstack/skills/tdd \
   pstack/skills/blast-radius pstack/skills/reflect pstack/skills/correct pstack/skills/figure-it-out \
@@ -190,7 +190,7 @@ git diff --stat "$PIN"..origin/main -- pstack/skills/poteto-mode pstack/skills/p
   pstack/skills/show-me-your-work pstack/skills/typescript-best-practices \
   pstack/skills/create-verification-skill pstack/skills/maintain-verification-skill \
   pstack/skills/create-formal-verification-skill pstack/skills/maintain-formal-verification-skill \
-  pstack/skills/statechart pstack/LICENSE
+  pstack/skills/statechart pstack/skills/reframe pstack/skills/no-prose pstack/LICENSE
 git show origin/main:pstack/.cursor-plugin/plugin.json | grep '"version"'
 ```
 

@@ -8,8 +8,8 @@
 | --- | --- |
 | Repo | https://github.com/cursor/plugins |
 | Path | `pstack/skills/poteto-mode/playbooks/orchestrate.md` |
-| Pinned commit | `0b46ec399d55f2829e88822998f53b84944837d3` (2026-11-19 22:12 +00:00). `2f87c854fe3e2fcda44ca86b46ede35aad3c46b7` (2026-11-16) deleted the file, so the path no longer exists at the pin. Ours keeps its sections at the `e73df47` text (Local change 5). |
-| Version | pstack `0.15.46` |
+| Pinned commit | `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb` (2026-12-04 02:00 +00:00). `2f87c854fe3e2fcda44ca86b46ede35aad3c46b7` (2026-11-16) deleted the file, so the path no longer exists at the pin. Ours keeps its sections at the `e73df47` text (Local change 5). |
+| Version | pstack `0.15.51` |
 | License | MIT, Copyright (c) 2026 Lauren Tan. Full text in [`LICENSE-pstack`](LICENSE-pstack), copied byte-for-byte from `pstack/LICENSE`. |
 
 The same pin is tracked in [`../amillez-mode/UPSTREAM.md`](../amillez-mode/UPSTREAM.md). Revisit both together.
