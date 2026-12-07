@@ -26,7 +26,7 @@ Attribution: the skill text, the compiler under `scripts/`, and `references/rend
 
 ## Check a revisit
 
-Run upstream's tests from a cursor/plugins checkout at the new pin, since ours has no `scripts/test/`. Copy `pstack/skills/statechart/` to a scratch folder outside both repos, so `node_modules/` stays out of git. Then run, in the copy:
+Run upstream's tests from a cursor/plugins checkout, since ours has no `scripts/test/`. While Lean mode is deferred, run the check with our `scripts/` copied over upstream's at `0b46ec3` (pstack `0.15.46`), not at the comparison pin `aa9d1df`. At `aa9d1df` the overlay puts our TLA+-only launcher and worker under upstream's new Lean replay tests, which then fail with the error "Give one SPEC.tla." and exit 2. A run on unmodified `aa9d1df` is a separate check of upstream, Lean tests included, and needs the Lean 4.34.1 toolchain. Copy `pstack/skills/statechart/` to a scratch folder outside both repos, so `node_modules/` stays out of git. Then run, in the copy:
 
 ```bash
 cd scripts
