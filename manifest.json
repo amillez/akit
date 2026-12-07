@@ -4,7 +4,7 @@
   "groups": {
     "core": {
       "always": true,
-      "description": "Always installed: amillez-mode (required working mode), grill-me with grilling, and the amillez orchestration, verification, model setup, TypeScript, correct, blast-radius, reflect, show-me-your-work, figure-it-out, unslop, draft-upstream, sharpen, create-formal-verification-skill, maintain-formal-verification-skill, statechart, and review-guide skills"
+      "description": "Always installed: amillez-mode (required working mode), grill-me with grilling, and the amillez orchestration, verification, model setup, TypeScript, correct, blast-radius, reflect, show-me-your-work, figure-it-out, unslop, draft-upstream, sharpen, reframe, create-formal-verification-skill, maintain-formal-verification-skill, statechart, and review-guide skills"
     },
     "mobile": {
       "description": "React Native, Expo, and native (Argent, Emil, Expo, SWM, Uniwind, Margelo Nitro modules, simfleet). Not installed with --groups core alone."
@@ -201,6 +201,13 @@
       "path": "skills/sharpen",
       "when": "/sharpen: answer four questions about a task (what a top professional would add, the rawest material they would start from, their methods and tools, and an outside check that the result is right), then return only a rewritten prompt without doing the task (ported from pstack, MIT, see skills/sharpen/UPSTREAM.md)",
       "note": "Sets disable-model-invocation: true, so the model never invokes it on its own and /sharpen loads it."
+    },
+    {
+      "id": "reframe",
+      "group": "core",
+      "path": "skills/reframe",
+      "when": "/reframe: teach the expert words for what the operator is building, ranked by how much each would change what gets built and each with a checked citation, borrow words from neighboring fields that solved the same problem, name what the operator missed, then rewrite their description with the new words (ported from pstack, MIT, see skills/reframe/UPSTREAM.md)",
+      "note": "Sets disable-model-invocation: true, so the model never invokes it on its own and /reframe loads it."
     },
     {
       "id": "create-formal-verification-skill",
