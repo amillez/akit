@@ -24,7 +24,7 @@ Groups:
           create-verification-skill, maintain-verification-skill,
           setup-amillez-models, typescript-best-practices, correct,
           blast-radius, reflect, show-me-your-work, figure-it-out, unslop,
-          draft-upstream, sharpen, create-formal-verification-skill,
+          draft-upstream, sharpen, reframe, create-formal-verification-skill,
           maintain-formal-verification-skill, statechart, review-guide)
   mobile  RN/Expo/native: Argent, animate-expo, apple-design, review-animations,
           expo-dev-client, expo-upgrade, react-native-best-practices, uniwind,

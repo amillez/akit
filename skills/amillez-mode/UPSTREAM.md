@@ -8,8 +8,8 @@
 | --- | --- |
 | Repo | https://github.com/cursor/plugins |
 | Path | `pstack/` (`pstack/skills/poteto-mode/`, `pstack/skills/principle-*/`, siblings) |
-| Pinned commit | `0b46ec399d55f2829e88822998f53b84944837d3` (2026-11-19 22:12 +00:00). Last checked against `origin/main` on 2026-11-23. |
-| Version | pstack `0.15.46` (`pstack/.cursor-plugin/plugin.json` and the root `pstack/plugin.json`) |
+| Pinned commit | `aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb` (2026-12-04 02:00 +00:00). Last checked against `origin/main` on 2026-12-07. |
+| Version | pstack `0.15.51` (`pstack/.cursor-plugin/plugin.json` and the root `pstack/plugin.json`) |
 | License | MIT, Copyright (c) 2026 Lauren Tan. Full text in [`LICENSE-pstack`](LICENSE-pstack), copied byte-for-byte from `pstack/LICENSE`. |
 
 Attribution: the principles and any playbook text marked KEEP are poteto's (Lauren Tan) work under MIT. Keep `LICENSE-pstack` next to every vendored file.
@@ -55,7 +55,7 @@ KEEP = near-verbatim. ADAPT = ported with our remaps. DROP = not ported (reason)
 | Non-negotiables | ADAPT | Keep principle citation, observe-don't-ask (Prototype), data shape first, throughput checkpoint, broken skill → own PR. `how`/`architect` → recon + plan (policy §5); `interrogate` → `grill-me`; `swarm`/`arena` → size gate + Orca (`orchestrate-agents`); control skills → Argent + project `verify-*`; `deslop`/`no-comments` → inline self-review; babysit → dispatch lifecycle. The full-autonomy `AskQuestion` clause (default, plain-words reversal) is not ported, since our observe-don't-ask trigger has no such clause. The benchmark-checklist trigger is not ported, since the Explain the Number index entry carries the measured-number trigger. |
 | Principles index | KEEP | Summaries follow upstream. Each entry keeps its link to `principles/<slug>.md`, where upstream now gives only the title. |
 | Autonomy | ADAPT | Reversible local work proceeds; "No is an acceptable answer" kept. Always pause: merge (Agustín's say-so only), force-push shared, deletes outside the worktree. Coding agents report instead of posting to chat or tickets. Apply Agustín's review comments without asking. |
-| Subagents | ADAPT | Drop Cursor `Task`/`poteto-agent`/opus-max and grok-4.7 as a default. Lanes from agent-use-policy: Claude Haiku 5.5 Max (direct/mechanical), Opus 5.5 High general/UI (Grok 4.7 xHigh on the Grok CLI when Claude Code usage > 70%), GPT 6.1 Sol High read-only review on Codex, Opus 5.5 xHigh Orca coordinator, Fable 5.1 large reasoning. Keep "you own every subagent's diff" and "Fresh subagents by default", with Metro and simulators as the costly state that justifies reuse (the babysit-watcher example dropped, since the dispatcher owns babysits). |
+| Subagents | ADAPT | Drop Cursor `Task`/`poteto-agent`/opus-max and grok-4.7 as a default. Lanes from agent-use-policy: Claude Haiku 5.5 Max (direct/mechanical), Opus 5.5 High general/UI (Grok 4.7 xHigh on the Grok CLI when Claude Code usage > 70%), GPT 6.2 Sol High read-only review on Codex, Opus 5.5 xHigh Orca coordinator, Fable 5.2 large reasoning. Keep "you own every subagent's diff" and "Fresh subagents by default", with Metro and simulators as the costly state that justifies reuse (the babysit-watcher example dropped, since the dispatcher owns babysits). |
 | Writing the reply | KEEP | Regular capitalization, reply in EN (amillez-mode remap). |
 | Comments | KEEP | Verbatim. |
 | Playbooks router | ADAPT | Size gate → Orca for large work; list only shipped playbooks. |
@@ -65,7 +65,7 @@ KEEP = near-verbatim. ADAPT = ported with our remaps. DROP = not ported (reason)
 | File | Verdict | Our change |
 | --- | --- | --- |
 | `investigation.md` | KEEP (ported) | how/why → read-only recon plus `git log -S`/`git blame`/PR history; every claim cited. |
-| `bug-fix.md` | KEEP (ported) | Control skill → Argent/`verify-*`; how/why → recon plus `git log`/`git bisect`; architect/interrogate → write the target shape; escalate to Fable 5.1 after two failed loops; tdd → `references/tdd.md`; no `/loop`. |
+| `bug-fix.md` | KEEP (ported) | Control skill → Argent/`verify-*`; how/why → recon plus `git log`/`git bisect`; architect/interrogate → write the target shape; escalate to Fable 5.2 after two failed loops; tdd → `references/tdd.md`; no `/loop`. |
 | `feature.md` | ADAPT (ported) | how → recon; architect → plan step with `grill-me` if contested and the size gate; throughput checkpoint verbatim; delegate per lanes; mandatory arena dropped (name alternatives in the brief instead); interrogate step folded into the plan; parent-level fan-out → Orca; proof via Argent/`verify-*`, visual proof inline in the PR description per `review-guide`, inspected against the success criteria. Added: step 2 points at a **Formal check** paragraph that names `/statechart` and `/create-formal-verification-skill` for features that are mainly a state machine or a multi-step async or distributed flow. |
 | `refactoring.md` | KEEP (ported) | how → recon; architect → write the target shape; figure-it-out → a link to the sibling [`figure-it-out`](../figure-it-out/SKILL.md) skill for single-agent structural work, with parallel work on the size gate; mechanical edits on the Haiku Max lane; control skill → Argent/`verify-*`. |
 | `prototype.md` | KEEP (ported) | Scratch dir outside the worktree; React Native scratch option; Argent screenshots; architect handoff dropped; teardown added. |
@@ -125,7 +125,7 @@ KEEP = near-verbatim. ADAPT = ported with our remaps. DROP = not ported (reason)
 | `blast-radius/SKILL.md` step 6 ("more than one model") | ALREADY-HAVE | Its Local change 6 replaces the line. |
 | "Pick each subagent's reasoning level and fast or standard speed" in `show-me-your-work`, `recall`, `figure-it-out`, and the `autonomous-run`, `bug-fix`, `feature`, `hillclimb`, `orchestrate`, `perf-issue`, `refactoring`, `runtime-forensics`, `session-pickup`, `trace-forensics`, and `worktree-cleanup` playbooks, plus `poteto-mode/SKILL.md` "Match the model to the job". In `0.15.46` (`2f87c85`) each line drops "and fast or standard speed", as does the same line in `eval.md`, which also runs dispatch-only agents on `claude-opus-5-5-medium-fast`, and Opus 5.5 always runs its `-fast` slug | DROP | Our lanes pin model and effort per task from agent-use-policy. Policy §3 covers lowering effort, and Fast stays off unless asked, so the always-`-fast` rule drops too. |
 | `figure-it-out/SKILL.md` description and Phase C reflow | DROP | Cosmetic. |
-| `reflect/` token distillation and default models (Sol dropped for Grok) | DROP | Our lane table follows agent-use-policy, which keeps GPT 6.1 Sol in the reviewer set. |
+| `reflect/` token distillation and default models (Sol dropped for Grok) | DROP | Our lane table follows agent-use-policy, which keeps GPT 6.2 Sol in the reviewer set. |
 | `setup-pstack/SKILL.md` budget ladder and defaults (`claude-opus-5-5-xhigh`, no Sol) | DROP | `setup-amillez-models` points at the policy, not pstack role maps. |
 | Other `poteto-mode/SKILL.md` edits (`mode` and `reminder` frontmatter removed, bundled-skill path line, `poteto-agent` runner wording, trigger and playbook router rewording) | DROP | Cursor wiring we do not port, or rewording of text we already adapt. |
 | `opening-a-pr.md` trims | ALREADY-HAVE | Ours carries the same rules, including "A commit body does not restate its subject" in **Proof media**. The new line that moves a child onto trunk per `shipping.md` drops with Shipping. |
@@ -164,14 +164,19 @@ KEEP = near-verbatim. ADAPT = ported with our remaps. DROP = not ported (reason)
 | `architect` cut (72 fewer lines, `references/` deleted), `arena`, `automate-me`, `benchmark-checklist`, `no-comments`, `poteto-help`, `swarm`, `autopilot-*.md`, `eval.md`, `shipping.md`, `README.md`, `docs/guide/`, and `docs/harness/claude-code.md` edits (`2f87c85`, `e58dd04`, `dd24b67`) | Verdict unchanged | DROP, or DEFER for `benchmark-checklist`, as above. |
 | The 14 shortened principle leaves (`2f87c85`) | DROP | The cuts drop real rules, not only the Why lines, for example test-behavior's "restated constant or prompt string that never runs the code", fix-root-causes' "persisted state first", "three similar statements beat a premature abstraction", and "check process liveness directly", and add none. Ours keep the `bf0c7cd` text, as with the `type-system-discipline` cut row above. |
 | `unslop` and `technical-writing` cut to shorter bodies (`2f87c85`), and the `statechart` native Windows, `\r\n` TLC output, and janitor changes (`0b46ec3`) | Sibling PRs | The sibling `unslop`, `technical-writing`, and `statechart` PRs bring them in. |
-| `plugin.json` and `.cursor-plugin/plugin.json` version bumps to `0.15.46` | DROP | Cursor plugin metadata. |
+| New `reframe` skill (`2dd5c0c`), and its list of the two or three problems a vague description could name (`9e278fe`) | Sibling PR | The sibling reframe PR, [akit #117](https://github.com/amillez/akit/pull/117), brings it in byte-for-byte as the separate core skill `skills/reframe`, with its own `UPSTREAM.md`. |
+| New `no-prose` skill (`aa9d1df`) | DEFER | Steps 1 and 2 inventory agent-facing prose, classify each claim, delete restated claims, encode enforceable rules as code, types, lints, or tests, and shrink always-on root files. Steps 3 and 4 run a three-condition blinded ablation with three fresh isolated replicates per condition, a judge from another vendor, and a pre-registered prune rule. They depend on the `eval.md` playbook and `arena`, both DROP, and on agent transcripts, and cost many sessions. Sam decided on 2026-12-07 to skip `/no-prose`. Its value is the blinded ablation in steps 3 and 4. Steps 1 and 2 alone would add one more style nudge to the garden prompts with no way to check that it works. No standalone port and no garden adaptation. |
+| `eval.md` edits (`aa9d1df`) that scale the design to the change, preregister and pair the variant with a control arm, swap A/B order across judge passes, run `k >= 2` trials per cell, and grade deterministically before the judge | Verdict unchanged | DROP, as with the rest of `eval.md`. |
+| `statechart` Lean 4 proof mode (`4d5593e`) and its prose tightening (`eb55343`), which change `SKILL.md`, `references/render.md`, `scripts/statechart.ts`, and `scripts/worker.ts`, and add 22 files under `scripts/lean/` | DEFER | Lean mode needs a pinned Lean 4.34.1 toolchain, found through `LEAN_SYSROOT`, `PATH`, or a mise `http:lean` install that downloads a release zip from GitHub on first use (about 800 MB for macOS arm64). `agent-m1` has no mise, and no amillez repo has a `.lean` file. Ours keeps the `0.15.46` text and scripts. Sam decided on 2026-12-07 not to vendor Lean 4, because the toolchain's cost buys nothing while the fleet has no Lean proofs. If a later revisit takes it, bring the whole directory in byte-for-byte, since the prose tightening rewrites the Lean mode text, and rerun `./scripts/test-statechart.sh` and upstream's suite. |
+| `README.md`, `docs/guide/`, and `poteto-help` edits (`2dd5c0c` through `aa9d1df`), including the `/reframe` recipe | Verdict unchanged | DROP, as above. |
+| `plugin.json` and `.cursor-plugin/plugin.json` version bumps to `0.15.46` through `0.15.51` | DROP | Cursor plugin metadata. |
 
 ## Friday revisit (tracking upstream)
 
 Run during the weekly pstack revisit (see ai-eng-practices `playbooks/steal-from-pstack.md`).
 
 ```bash
-PIN=0b46ec399d55f2829e88822998f53b84944837d3
+PIN=aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb
 git clone --filter=blob:none https://github.com/cursor/plugins /tmp/cursor-plugins 2>/dev/null \
   || git -C /tmp/cursor-plugins fetch origin main
 cd /tmp/cursor-plugins
@@ -182,7 +187,7 @@ git log --oneline "$PIN"..origin/main -- pstack/skills/poteto-mode pstack/skills
   pstack/skills/show-me-your-work pstack/skills/typescript-best-practices \
   pstack/skills/create-verification-skill pstack/skills/maintain-verification-skill \
   pstack/skills/create-formal-verification-skill pstack/skills/maintain-formal-verification-skill \
-  pstack/skills/statechart pstack/LICENSE
+  pstack/skills/statechart pstack/skills/reframe pstack/skills/no-prose pstack/LICENSE
 git diff --stat "$PIN"..origin/main -- pstack/skills/poteto-mode pstack/skills/principle-\* \
   pstack/skills/unslop pstack/skills/sharpen pstack/skills/technical-writing pstack/skills/tdd \
   pstack/skills/blast-radius pstack/skills/reflect pstack/skills/correct pstack/skills/figure-it-out \
@@ -190,7 +195,7 @@ git diff --stat "$PIN"..origin/main -- pstack/skills/poteto-mode pstack/skills/p
   pstack/skills/show-me-your-work pstack/skills/typescript-best-practices \
   pstack/skills/create-verification-skill pstack/skills/maintain-verification-skill \
   pstack/skills/create-formal-verification-skill pstack/skills/maintain-formal-verification-skill \
-  pstack/skills/statechart pstack/LICENSE
+  pstack/skills/statechart pstack/skills/reframe pstack/skills/no-prose pstack/LICENSE
 git show origin/main:pstack/.cursor-plugin/plugin.json | grep '"version"'
 ```
 

@@ -31,7 +31,7 @@ Pick `--agent`, `--model`, and `--effort` per task. These match the lanes in `am
 | Very direct, defined, mechanical (files and success criteria already clear) | Claude Haiku 5.5, Max | `--agent claude --model claude-haiku-5-5 --effort max` |
 | General code, some reasoning | Opus 5.5, High. Claude Code usage above 70% → Grok 4.7, xHigh on the Grok CLI | `--agent claude --model claude-opus-5-5 --effort high`. Above 70%: `--agent grok`, with xhigh set in `~/.grok/config.toml` |
 | UI work | Opus 5.5, High. Claude Code usage above 70% → Grok 4.7, xHigh on the Grok CLI | `--agent claude --model claude-opus-5-5 --effort high`. Above 70%: `--agent grok`, with xhigh set in `~/.grok/config.toml` |
-| Large reasoning, gnarly single-agent debugging | Fable 5.1, Medium, then High, then xhigh one step at a time | `--agent claude` with the Fable 5.1 model id |
+| Large reasoning, gnarly single-agent debugging | Fable 5.2, Medium, then High, then xhigh one step at a time | `--agent claude --model claude-fable-5-2 --effort medium` |
 | Orchestration (the coordinator only) | Opus 5.5, xHigh | `--agent claude --model claude-opus-5-5 --effort xhigh`, started with `orca agent launch` |
 
 Check Claude Code usage with `/usage` (or `/status`) before assigning Claude Code lanes. Never use GPT 5.6 or Opus 5. Never stamp Opus 5.5 xHigh on workers. Orca workers are `--agent claude`, or `--agent grok` for the Grok lane, which runs at xhigh. `worker-start --agent grok` passed through `worker_done` on `agent-m1`. On the M4 it is verified up to the file write, because the M4 Grok account's free usage limit blocked `worker_done`, per [Launch the Grok lane](../amillez-mode/references/orca-launch.md#launch-the-grok-lane). The first Grok launch per repo can show a trust prompt, even with bypass, so answer it per [Launch the Grok lane](../amillez-mode/references/orca-launch.md#launch-the-grok-lane). Leave out `--model` and `--effort` on the Grok lane, since Orca takes neither flag for `--agent grok`. Xhigh comes from `~/.grok/config.toml`. Never `--agent codex` on a worker, since Codex is not a coding lane. Codex runs only as a review tab inside the reviewed worker's own worktree (`orca agent launch --worktree path:<that worktree>`) per [code review](../amillez-mode/references/code-review.md). A review never gets its own `worker-start --worktree new-child` or `orca worktree create`. `--model` takes the full id from the lanes table above (`claude-opus-5-5`, `claude-haiku-5-5`, …). Never an alias such as `opus`, and never an id pulled from `~/.codex/models_cache.json`. After each `worker-start`, check the worker banner for the expected model before accepting the launch.
@@ -113,12 +113,14 @@ orca orchestration worker-start \
 # While any worker is live, keep a check --wait pending (foreground loop or a
 # background Bash that wakes you). Never end your turn without one.
 # Cap foreground waits at 590000 ms (Bash tool foreground cap is 600000).
-# Longer waits: run in the background and poll, or see orca skills get orchestration --full.
+# Longer waits: run in the background per the wait rules below, or see orca skills get orchestration --full.
 orca orchestration check --wait --types worker_done,escalation,question --timeout-ms 590000 --json
 orca orchestration check --ack <deliveryId> --wait --types worker_done,escalation,question --timeout-ms 590000 --json
 ```
 
 Drive runs with `run-create` and `worker-start` (with `--from <handle>` on create), never `orca orchestration run`, `run-stop`, or `coordinator-start`. Completion is `worker_done` with `--outcome`, taskId, and dispatchId. After accept, `worker-release` (or `worker-retain` for debug).
+
+Never wait on `pgrep -f` with a pattern that also appears in the waiting command. Two waiting shells match each other, so the wait never ends. By default, save the job's PID to a file (`<command> & echo $! > <pid-file>`) and run `wait "$(cat <pid-file>)"` in the same shell. From another shell, where `wait` cannot see the job, fall back to the bracket trick, `pgrep -f '[g]radle-wrapper'`. A worker with a live background job, or an idle prompt that says "N shells still running", is busy. Never treat it as settled.
 
 Runtime ownership and the DAG live in Orca. Prompt text alone is not a substitute for Dispatches.
 
