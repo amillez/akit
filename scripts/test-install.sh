@@ -56,6 +56,16 @@ check "fresh HOME: ensure prints installed" '[[ "$(ensure)" == "amillez plugin: 
 for s in "${AMILLEZ_SKILLS[@]}"; do
   check "fresh HOME: $s installed" 'has_skill "$s"'
 done
+SLASH_ONLY=$(for f in "$REPO"/skills/*/SKILL.md; do
+  awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } $0 == "disable-model-invocation: true" { found = 1; exit } END { exit !found }' "$f" && basename "$(dirname "$f")"
+done)
+POLICY=$'policy:\n  allow_implicit_invocation: false'
+explicit_only() { [[ "$(cat "$HOME/.agents/skills/$1/agents/openai.yaml" 2>/dev/null)" == "$POLICY" && "$(cat "$HOME/.claude/skills/$1/agents/openai.yaml" 2>/dev/null)" == "$POLICY" ]]; }
+check "fresh HOME: frontmatter lists slash-only skills" '[[ -n "$SLASH_ONLY" ]]'
+for s in $SLASH_ONLY; do
+  check "fresh HOME: slash-only $s ships agents/openai.yaml with allow_implicit_invocation: false" 'explicit_only "$s"'
+done
+check "fresh HOME: amillez-mode has no agents/openai.yaml" '[[ ! -e "$HOME/.agents/skills/amillez-mode/agents/openai.yaml" && ! -e "$HOME/.claude/skills/amillez-mode/agents/openai.yaml" ]]'
 check "fresh HOME: rules installed" '[[ -f "$HOME/.claude/rules/amillez-models.md" && -f "$HOME/.agents/rules/amillez-models.md" ]]'
 check "fresh HOME: stamp written" '[[ -f "$HOME/.amillez-plugin.json" && -f "$HOME/.agents/amillez-plugin.json" ]]'
 check "fresh HOME: Claude settings allow Read on the proof dir only" '[[ "$(settings)" == '"'"'{"permissions": {"allow": ["Read(~/agent-work/proof/**)"]}}'"'"' ]] || { echo "  got: $(settings 2>&1)"; false; }'

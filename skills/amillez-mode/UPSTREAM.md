@@ -180,24 +180,12 @@ PIN=aa9d1dfec8a1e0a24e6cd71fb4f85d8ce66e75cb
 git clone --filter=blob:none https://github.com/cursor/plugins /tmp/cursor-plugins 2>/dev/null \
   || git -C /tmp/cursor-plugins fetch origin main
 cd /tmp/cursor-plugins
-git log --oneline "$PIN"..origin/main -- pstack/skills/poteto-mode pstack/skills/principle-\* \
-  pstack/skills/unslop pstack/skills/sharpen pstack/skills/technical-writing pstack/skills/tdd \
-  pstack/skills/blast-radius pstack/skills/reflect pstack/skills/correct pstack/skills/figure-it-out \
-  pstack/skills/interrogate \
-  pstack/skills/show-me-your-work pstack/skills/typescript-best-practices \
-  pstack/skills/create-verification-skill pstack/skills/maintain-verification-skill \
-  pstack/skills/create-formal-verification-skill pstack/skills/maintain-formal-verification-skill \
-  pstack/skills/statechart pstack/skills/reframe pstack/skills/no-prose pstack/LICENSE
-git diff --stat "$PIN"..origin/main -- pstack/skills/poteto-mode pstack/skills/principle-\* \
-  pstack/skills/unslop pstack/skills/sharpen pstack/skills/technical-writing pstack/skills/tdd \
-  pstack/skills/blast-radius pstack/skills/reflect pstack/skills/correct pstack/skills/figure-it-out \
-  pstack/skills/interrogate \
-  pstack/skills/show-me-your-work pstack/skills/typescript-best-practices \
-  pstack/skills/create-verification-skill pstack/skills/maintain-verification-skill \
-  pstack/skills/create-formal-verification-skill pstack/skills/maintain-formal-verification-skill \
-  pstack/skills/statechart pstack/skills/reframe pstack/skills/no-prose pstack/LICENSE
+git log --oneline "$PIN"..origin/main -- pstack/
+git diff --stat "$PIN"..origin/main -- pstack/
 git show origin/main:pstack/.cursor-plugin/plugin.json | grep '"version"'
 ```
+
+The `-- pstack/` pathspec covers all of `pstack/`, so a new upstream skill shows up without being named first. Give it a verdict row. The pathspec replaces the old list of named paths.
 
 1. **KEEP files** (principles, LICENSE, KEEP playbooks): re-apply upstream text mechanically, then re-apply the Local changes above.
 2. **ADAPT files**: read the upstream diff, port only changes that survive our remaps.
