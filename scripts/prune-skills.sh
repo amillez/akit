@@ -4,7 +4,7 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: ./scripts/prune-skills.sh [--pending] [--manifest /path/to/manifest.json]
+Usage: ./scripts/prune-skills.sh [--pending [--ready]] [--manifest /path/to/manifest.json]
 
 Reads the `prune` list in manifest.json. Each entry names skill folders and
 the user skill dirs (~/.claude/skills, ~/.agents/skills, ~/.codex/skills) to
@@ -21,7 +21,8 @@ When an entry sets lockSource, its names are also dropped from
 names another source is left alone.
 When an entry sets requires, its names leave a root only once that root holds
 every skill in requires, and its lock entries go only once every root does.
-Until then they are not pending.
+A folder that symlinks in the entry's roots point at moves together with those
+symlinks, once every root involved is ready. Until then both stay.
 
 Skipped: a name this akit checkout still installs into a root that resolves
 to ~/.claude/skills or ~/.agents/skills (so a ~/.codex/skills symlink to
@@ -30,8 +31,10 @@ anything under synced/ or .system/.
 
 To undo, move the folder back from the backup dir.
 
-  --pending   Print the paths that would be moved, change nothing. Exits 0
-              if any are pending, 1 if none.
+  --pending   Print the paths to move, change nothing. Includes names that
+              still wait for requires, since a full install brings those
+              skills. Exits 0 if any are pending, 1 if none.
+  --ready     With --pending, leave out the names that still wait.
 
 Exits 2 on any error (bad argument, missing python3, malformed manifest or
 lock, or a backup dir that resolves outside HOME or can't be created), in
@@ -42,10 +45,12 @@ USAGE
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MANIFEST="$ROOT/manifest.json"
 PENDING=0
+READY=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help) usage; exit 0 ;;
     --pending) PENDING=1; shift ;;
+    --ready) READY=1; shift ;;
     --manifest)
       MANIFEST="${2:-}"
       [[ -n "$MANIFEST" ]] || { echo "error: --manifest requires a path" >&2; exit 2; }
@@ -56,7 +61,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 command -v python3 >/dev/null || { echo "error: python3 not found" >&2; exit 2; }
-exec python3 - "$MANIFEST" "$ROOT" "$PENDING" <<'PY'
+exec python3 - "$MANIFEST" "$ROOT" "$PENDING" "$READY" <<'PY'
 import datetime, json, os, shutil, sys
 
 def fail(kind, err, tb):
@@ -66,7 +71,7 @@ def fail(kind, err, tb):
 # Any error exits 2, so --pending's exit 1 always means nothing is pending.
 sys.excepthook = fail
 
-manifest_path, root, pending = sys.argv[1], sys.argv[2], sys.argv[3] == "1"
+manifest_path, root, pending, ready_only = sys.argv[1], sys.argv[2], sys.argv[3] == "1", sys.argv[4] == "1"
 home = os.environ["HOME"]
 real_home = os.path.realpath(home)
 manifest = json.load(open(manifest_path))
@@ -99,31 +104,60 @@ def lock_source(lock, name):
 
 _, lock = read_lock()
 
+def linked_folder(path, folders):
+    """The last of folders that path is or leads to through symlinks, or None."""
+    found, tried = None, set()
+    while path not in tried:
+        tried.add(path)
+        found = next((f for f in folders if inside(path, f)), found)
+        if not os.path.islink(path):
+            break
+        target = os.path.join(os.path.dirname(path), os.readlink(path).rstrip(os.sep))
+        path = os.path.join(os.path.realpath(os.path.dirname(target)), os.path.basename(target))
+    return found
+
 moves, lock_drops, seen = [], [], set()
 for entry in manifest.get("prune", []):
-    want = entry.get("lockSource")
-    ready = [r for r in entry["roots"] if all(os.path.isfile(os.path.join(expand(r), n, "SKILL.md")) for n in entry.get("requires", []))]
-    for r in ready:
-        real_root = os.path.realpath(expand(r))
-        for name in entry["names"]:
+    want, requires = entry.get("lockSource"), entry.get("requires", [])
+    real_roots = {r: os.path.realpath(expand(r)) for r in entry["roots"]}
+    waiting = {r for r in entry["roots"] if not all(os.path.isfile(os.path.join(expand(r), n, "SKILL.md")) for n in requires)}
+    if pending and not ready_only:
+        waiting = set()
+    listed = [os.path.join(real_root, n) for real_root in real_roots.values() for n in entry["names"]]
+    # Folder -> the paths that move with it: itself and, when the entry sets requires, the symlinks to it.
+    units, held = {}, set()
+    for r, real_root in real_roots.items():
+        names = list(entry["names"])
+        if requires and os.path.isdir(real_root):
+            names += sorted(n for n in os.listdir(real_root) if n not in names and os.path.islink(os.path.join(real_root, n)))
+        for name in names:
             src = os.path.join(expand(r), name)
             # The folder itself may be a symlink; it moves as a link, so resolve only its parent.
             real_src = os.path.join(real_root, name)
             if not os.path.lexists(src) or real_src in seen:
                 continue
+            folder = linked_folder(real_src, listed) if requires else real_src
+            if folder is None:
+                continue
+            if r in waiting:
+                held.add(folder)
             if not inside(real_src, real_home) or PROTECTED & set(os.path.relpath(real_src, real_home).split(os.sep)):
                 print(f"skip: {src} resolves to {real_src}, outside HOME or protected", file=sys.stderr)
+                held.add(folder)
                 continue
             if name in installed and any(inside(real_root, i) for i in install_roots):
                 print(f"skip: {src} is still installed by akit", file=sys.stderr)
+                held.add(folder)
                 continue
             found = lock_source(lock, name)
             if want and found not in (None, want):
                 print(f"skip: {src} is locked to {found}, not {want}", file=sys.stderr)
+                held.add(folder)
                 continue
             seen.add(real_src)
-            moves.append((entry["id"], r, src))
-    if want and ready == entry["roots"]:
+            units.setdefault(folder, []).append((entry["id"], r, src))
+    moves += [m for folder, members in units.items() if folder not in held for m in members]
+    if want and not waiting:
         lock_drops += [(want, n) for n in entry["names"]]
 
 lock_keys = [n for src, n in lock_drops if lock_source(lock, n) == src]

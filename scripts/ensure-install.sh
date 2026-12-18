@@ -133,9 +133,13 @@ settings_rule_missing() {
 }
 
 prune_pending() {
-  local prune="$SKILLS_ROOT/scripts/prune-skills.sh" err status=0
+  local prune="$SKILLS_ROOT/scripts/prune-skills.sh" args=(--pending) err status=0
   [[ -x "$prune" ]] || return 1
-  err="$("$prune" --pending 2>&1 >/dev/null)" || status=$?
+  # Only a mobile run installs the skills a waiting prune needs. Without this, --groups core would refresh every time.
+  if [[ -n "$GROUPS_ARG" && "$(tr '[:upper:]' '[:lower:]' <<<"$GROUPS_ARG")" != *mobile* ]]; then
+    args+=(--ready)
+  fi
+  err="$("$prune" "${args[@]}" 2>&1 >/dev/null)" || status=$?
   case "$status" in
     0) return 0 ;;
     1) return 1 ;;
