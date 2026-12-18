@@ -242,28 +242,94 @@ ARGENT_V034=(argent-create-e2e argent-lens argent-metro-debugger "${ARGENT_RETIR
 sorted() { printf '%s\n' "$@" | sort | xargs; }
 argent_in() { sorted $(ls "$HOME/$1/skills" | grep '^argent-'); }
 argent_lock() { sorted $(python3 -c 'import json,sys; print(*json.load(open(sys.argv[1]))["skills"])' "$HOME/.agents/.skill-lock.json"); }
+retired_left() { local s; for s in "${ARGENT_RETIRED[@]}"; do [[ -f "$HOME/$1/skills/$s/SKILL.md" ]] && echo "$s"; done | xargs; }
+ensure_core() { "$REPO/scripts/ensure-install.sh" --skills-root "$REPO" --groups core 2>&1 | tail -1; }
+dangling() { find "$HOME/.claude/skills" "$HOME/.agents/skills" -maxdepth 1 -type l ! -exec test -e {} \; -print; }
+ALL_V034="$(sorted "${ARGENT_V034[@]}")"
+ALL_RETIRED="${ARGENT_RETIRED[*]}"
+
+mkdir -p "$BASE/bin-argent"
+cat > "$BASE/bin-argent/npx" <<NPX
+#!/usr/bin/env bash
+echo "npx \$*" >> "\$HOME/npx.log"
+[[ "\$*" == *"skills add $(sed -n 's/^argent //p' <<<"$PINS") --skill * --agent * "* ]] || exit 0
+for s in ${ARGENT_CURRENT[*]}; do
+  for r in .claude .agents; do mkdir -p "\$HOME/\$r/skills/\$s" && echo "---" > "\$HOME/\$r/skills/\$s/SKILL.md"; done
+done
+NPX
+chmod +x "$BASE/bin-argent/npx"
+PLAIN_PATH="$PATH"
+export PATH="$BASE/bin-argent:$PATH"
 for cmd in "update-install.sh --skip-upstream" "install.sh --groups core"; do
   export HOME="$BASE/argent-old-${cmd%%.*}"
   mkdir -p "$HOME/.agents"
   seed_argent "${ARGENT_V034[@]}"
-  groups=(); [[ "$cmd" == *core ]] && groups=(--groups core)
   "$REPO"/scripts/$cmd >/dev/null 2>&1
-  check "argent v0.34.0 only, $cmd: all 19 kept in both roots" '[[ "$(argent_in .claude)" == "$(sorted "${ARGENT_V034[@]}")" && "$(argent_in .agents)" == "$(sorted "${ARGENT_V034[@]}")" ]]'
-  check "argent v0.34.0 only, $cmd: all 19 lock entries kept" '[[ "$(argent_lock)" == "$(sorted "${ARGENT_V034[@]}")" ]]'
-  check "argent v0.34.0 only, $cmd: ensure prints already present" '[[ "$("$REPO/scripts/ensure-install.sh" --skills-root "$REPO" "${groups[@]+"${groups[@]}"}" 2>&1 | tail -1)" == "amillez plugin: already present" ]]'
+  check "argent v0.34.0 only, $cmd: all 19 kept in both roots" '[[ "$(argent_in .claude)" == "$ALL_V034" && "$(argent_in .agents)" == "$ALL_V034" ]]'
+  check "argent v0.34.0 only, $cmd: all 19 lock entries kept" '[[ "$(argent_lock)" == "$ALL_V034" ]]'
+  : > "$HOME/npx.log"
+  check "argent v0.34.0 only, $cmd: two ensure --groups core runs print already present and run no npx" '[[ "$(ensure_core)$(ensure_core)" == "amillez plugin: already presentamillez plugin: already present" && ! -s "$HOME/npx.log" ]]'
+  check "argent v0.34.0 only, $cmd: a default ensure then prints updated" '[[ "$(ensure)" == "amillez plugin: updated" ]]'
+  check "argent v0.34.0 only, $cmd: that ensure leaves the 6 current skills in both roots" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" && "$(argent_in .agents)" == "${ARGENT_CURRENT[*]}" ]]'
+  check "argent v0.34.0 only, $cmd: that ensure drops the 16 lock entries" '[[ "$(argent_lock)" == "argent-create-e2e argent-lens argent-metro-debugger" ]]'
+  : > "$HOME/npx.log"
+  check "argent v0.34.0 only, $cmd: the next default ensure prints already present and runs no npx" '[[ "$(ensure)" == "amillez plugin: already present" && ! -s "$HOME/npx.log" ]]'
 done
+export PATH="$PLAIN_PATH"
 
+export HOME="$BASE/argent-copies"
+mkdir -p "$HOME/.agents"
+seed_argent "${ARGENT_V034[@]}"
 seed .claude/skills/argent-targets && seed .claude/skills/argent-ui-testing
 "$REPO/scripts/prune-skills.sh" >/dev/null
-check "argent replacements: 2 of 3 in a root prune nothing there" '[[ "$(argent_in .claude)" == "$(sorted "${ARGENT_V034[@]}" argent-targets argent-ui-testing)" ]]'
+check "argent copies: 2 of 3 replacements in a root prune nothing there" '[[ "$(retired_left .claude)" == "$ALL_RETIRED" ]]'
 seed .claude/skills/argent-profiler
 "$REPO/scripts/prune-skills.sh" >/dev/null
-check "argent replacements: all 3 in ~/.claude only prune the 16 there" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" ]]'
-check "argent replacements: ~/.agents without them keeps its 19 and the lock" '[[ "$(argent_in .agents)" == "$(sorted "${ARGENT_V034[@]}")" && "$(argent_lock)" == "$(sorted "${ARGENT_V034[@]}")" ]]'
-check "argent replacements: nothing pending while ~/.agents lacks them" '! "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1'
+check "argent copies: all 3 in ~/.claude only prune the 16 there" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" ]]'
+check "argent copies: ~/.agents without them keeps its 19 and the lock" '[[ "$(argent_in .agents)" == "$ALL_V034" && "$(argent_lock)" == "$ALL_V034" ]]'
+check "argent copies: --pending lists the 16 waiting folders and lock entries" '[[ "$("$REPO/scripts/prune-skills.sh" --pending | wc -l | tr -d " ")" == 32 ]]'
+rc=0; "$REPO/scripts/prune-skills.sh" --pending --ready >/dev/null 2>&1 || rc=$?
+check "argent copies: --pending --ready exits 1" '[[ $rc == 1 ]]'
 for s in argent-targets argent-ui-testing argent-profiler; do seed ".agents/skills/$s"; done
 "$REPO/scripts/prune-skills.sh" >/dev/null
-check "argent replacements: in both roots prune the 16 and their lock entries" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" && "$(argent_in .agents)" == "${ARGENT_CURRENT[*]}" && "$(argent_lock)" == "argent-create-e2e argent-lens argent-metro-debugger" ]]'
+check "argent copies: all 3 in both roots prune the 16 and their lock entries" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" && "$(argent_in .agents)" == "${ARGENT_CURRENT[*]}" && "$(argent_lock)" == "argent-create-e2e argent-lens argent-metro-debugger" ]]'
+
+for linked in .claude .agents; do
+  [[ "$linked" == .claude ]] && real=.agents || real=.claude
+  for first in "$real" "$linked"; do
+    export HOME="$BASE/argent-links-$linked-$first"
+    mkdir -p "$HOME/.agents"
+    seed_argent "${ARGENT_V034[@]}"
+    for s in "${ARGENT_V034[@]}"; do
+      [[ "$s" == argent-tv-interact ]] && continue
+      rm -r "$HOME/$linked/skills/$s" && ln -s "../../$real/skills/$s" "$HOME/$linked/skills/$s"
+    done
+    ln -s "$HOME/$linked/skills/argent-qa-e2e" "$HOME/$linked/skills/my-qa"
+    ln -s argent-lens "$HOME/$linked/skills/my-lens"
+    for s in argent-targets argent-ui-testing argent-profiler; do seed "$first/skills/$s"; done
+    "$REPO/scripts/prune-skills.sh" >/dev/null
+    label="argent links, ~/$linked into ~/$real, only ~/$first ready"
+    [[ "$first" == .claude ]] && other=.agents || other=.claude
+    check "$label: no dangling symlink" '[[ -z "$(dangling)" ]]'
+    check "$label: the 15 linked skills stay readable in both roots" '[[ "$(retired_left "$first")" == "${ARGENT_RETIRED[*]:0:15}" && "$(retired_left "$other")" == "$ALL_RETIRED" ]]'
+    for s in argent-targets argent-ui-testing argent-profiler; do seed "$other/skills/$s"; done
+    "$REPO/scripts/prune-skills.sh" >/dev/null
+    B="$HOME/.agent-work-skill-prune-backup/$(date +%F)"
+    check "$label, then both: folders and links gone, no dangling symlink" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" && "$(argent_in .agents)" == "${ARGENT_CURRENT[*]}" && ! -L "$HOME/$linked/skills/my-qa" && -z "$(dangling)" ]]'
+    check "$label, then both: folder and links are in the backup" '[[ -f "$B/$real/skills/argent-qa-e2e/SKILL.md" && -L "$B/$linked/skills/argent-qa-e2e" && -L "$B/$linked/skills/my-qa" ]]'
+    check "$label, then both: a link to a current skill is kept" '[[ -f "$HOME/$linked/skills/my-lens/SKILL.md" ]]'
+  done
+done
+
+export HOME="$BASE/argent-foreign-link"
+mkdir -p "$HOME/.agents"
+seed_argent "${ARGENT_CURRENT[@]}" argent-qa-e2e
+rm -r "$HOME/.claude/skills/argent-qa-e2e" && ln -s "$HOME/.agents/skills/argent-qa-e2e" "$HOME/.claude/skills/mine"
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["skills"]["mine"]={"source":"me/skills"}; json.dump(d,open(p,"w"))' "$HOME/.agents/.skill-lock.json"
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+check "argent link locked to another source: link and folder kept" '[[ -f "$HOME/.claude/skills/mine/SKILL.md" && -f "$HOME/.agents/skills/argent-qa-e2e/SKILL.md" ]]'
+rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
+check "argent link locked to another source: nothing stays pending" '[[ $rc == 1 ]]'
 
 export HOME="$BASE/prune-alias"
 mkdir -p "$HOME/.codex"
