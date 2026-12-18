@@ -56,16 +56,41 @@ check "fresh HOME: ensure prints installed" '[[ "$(ensure)" == "amillez plugin: 
 for s in "${AMILLEZ_SKILLS[@]}"; do
   check "fresh HOME: $s installed" 'has_skill "$s"'
 done
-SLASH_ONLY=$(for f in "$REPO"/skills/*/SKILL.md; do
-  awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit } $0 == "disable-model-invocation: true" { found = 1; exit } END { exit !found }' "$f" && basename "$(dirname "$f")"
-done)
-POLICY=$'policy:\n  allow_implicit_invocation: false'
-explicit_only() { [[ "$(cat "$HOME/.agents/skills/$1/agents/openai.yaml" 2>/dev/null)" == "$POLICY" && "$(cat "$HOME/.claude/skills/$1/agents/openai.yaml" 2>/dev/null)" == "$POLICY" ]]; }
-check "fresh HOME: frontmatter lists slash-only skills" '[[ -n "$SLASH_ONLY" ]]'
-for s in $SLASH_ONLY; do
-  check "fresh HOME: slash-only $s ships agents/openai.yaml with allow_implicit_invocation: false" 'explicit_only "$s"'
+# Psych also reads yes, no, on, and off as booleans, so this reads the raw scalar and rejects anything but true or false.
+INVOCATION_RB='
+agent, dir = ARGV
+if agent == "claude"
+  path, keys, explicit = "#{dir}/SKILL.md", %w[disable-model-invocation], "true"
+  yaml = File.read(path, encoding: "UTF-8")[/\A---\s*\n(.*?)^---\s*$/m, 1] or abort "#{path}: no frontmatter"
+else
+  path, keys, explicit = "#{dir}/agents/openai.yaml", %w[policy allow_implicit_invocation], "false"
+  yaml = File.exist?(path) ? File.read(path, encoding: "UTF-8") : ""
+end
+doc = YAML.parse(yaml)
+value = keys.reduce(doc ? doc.root : nil) do |node, key|
+  next if node.nil?
+  node.mapping? or abort "#{path}: expected a mapping that can hold #{key}"
+  pair = node.children.each_slice(2).find { |k, _| k.scalar? && k.value == key }
+  pair && pair[1]
+end
+if value.nil?
+  puts "implicit"
+else
+  ok = value.scalar? && value.value =~ /\A(true|True|TRUE|false|False|FALSE)\z/ && (agent == "claude" || !value.quoted)
+  ok or abort "#{path}: #{keys.join(".")} is not true or false"
+  puts value.value.downcase == explicit ? "explicit-only" : "implicit"
+end
+'
+invocation() { ruby -ryaml -e "$INVOCATION_RB" "$1" "$2"; }
+SLASH_ONLY=""
+for s in "${AMILLEZ_SKILLS[@]}"; do
+  for root in .agents .claude; do
+    mode=$(invocation claude "$HOME/$root/skills/$s")
+    [[ "$mode" == explicit-only ]] && SLASH_ONLY="$SLASH_ONLY $s"
+    check "fresh HOME: ~/$root/skills/$s is ${mode:-unreadable} in SKILL.md and for Codex" '[[ -n "$mode" && "$(invocation codex "$HOME/$root/skills/$s")" == "$mode" ]]'
+  done
 done
-check "fresh HOME: amillez-mode has no agents/openai.yaml" '[[ ! -e "$HOME/.agents/skills/amillez-mode/agents/openai.yaml" && ! -e "$HOME/.claude/skills/amillez-mode/agents/openai.yaml" ]]'
+check "fresh HOME: frontmatter lists slash-only skills" '[[ -n "$SLASH_ONLY" ]]'
 check "fresh HOME: rules installed" '[[ -f "$HOME/.claude/rules/amillez-models.md" && -f "$HOME/.agents/rules/amillez-models.md" ]]'
 check "fresh HOME: stamp written" '[[ -f "$HOME/.amillez-plugin.json" && -f "$HOME/.agents/amillez-plugin.json" ]]'
 check "fresh HOME: Claude settings allow Read on the proof dir only" '[[ "$(settings)" == '"'"'{"permissions": {"allow": ["Read(~/agent-work/proof/**)"]}}'"'"' ]] || { echo "  got: $(settings 2>&1)"; false; }'
