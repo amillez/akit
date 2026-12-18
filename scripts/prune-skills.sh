@@ -19,6 +19,9 @@ When an entry sets lockSource, its names are also dropped from
 ~/.agents/.skill-lock.json (backed up first) if their source matches, so
 `npx skills update -g` does not bring them back. A folder whose lock entry
 names another source is left alone.
+When an entry sets requires, its names leave a root only once that root holds
+every skill in requires, and its lock entries go only once every root does.
+Until then they are not pending.
 
 Skipped: a name this akit checkout still installs into a root that resolves
 to ~/.claude/skills or ~/.agents/skills (so a ~/.codex/skills symlink to
@@ -99,7 +102,8 @@ _, lock = read_lock()
 moves, lock_drops, seen = [], [], set()
 for entry in manifest.get("prune", []):
     want = entry.get("lockSource")
-    for r in entry["roots"]:
+    ready = [r for r in entry["roots"] if all(os.path.isfile(os.path.join(expand(r), n, "SKILL.md")) for n in entry.get("requires", []))]
+    for r in ready:
         real_root = os.path.realpath(expand(r))
         for name in entry["names"]:
             src = os.path.join(expand(r), name)
@@ -119,7 +123,7 @@ for entry in manifest.get("prune", []):
                 continue
             seen.add(real_src)
             moves.append((entry["id"], r, src))
-    if want:
+    if want and ready == entry["roots"]:
         lock_drops += [(want, n) for n in entry["names"]]
 
 lock_keys = [n for src, n in lock_drops if lock_source(lock, n) == src]

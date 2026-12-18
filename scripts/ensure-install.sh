@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Ensure the amillez plugin pack is installed at user root before coding.
 # Installs or refreshes when the stamp, any amillez skill, or a Claude settings allow rule is missing,
-# or when a skill on the manifest prune list is still in a user skill dir.
+# or when a skill due for a manifest prune is still in a user skill dir.
 # Never touches project trees.
 set -euo pipefail
 
@@ -16,7 +16,7 @@ Installed means all of:
   - every amillez skill the groups install (install.sh --list-skills) is in
     ~/.claude/skills and ~/.agents/skills
   - every allow rule in templates/claude-settings.json is in ~/.claude/settings.json
-  - no skill on the manifest.json prune list is left in ~/.claude/skills,
+  - no skill due for a manifest.json prune is left in ~/.claude/skills,
     ~/.agents/skills, or ~/.codex/skills (scripts/prune-skills.sh --pending)
 
 Stamp missing: runs update-install.sh (skills, user rules, settings, stamp) and prints "installed".
