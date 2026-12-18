@@ -9,6 +9,7 @@ Usage: ./scripts/test-install.sh [--keep]
 Runs the install scripts in a temporary HOME with a stub npx that only logs
 its arguments, so nothing touches your real ~/.claude, ~/.agents, or the network.
 Prints PASS or FAIL per check and exits 1 on any failure.
+Needs ruby with its yaml library, plus python3.
 
   --keep   Keep the temporary directory and print its path
 USAGE
@@ -21,6 +22,9 @@ case "${1:-}" in
   "") ;;
   *) echo "error: unexpected argument: $1" >&2; usage >&2; exit 1 ;;
 esac
+
+ruby -ryaml -e 'YAML.parse_stream("a: b")' >/dev/null 2>&1 ||
+  { echo "error: test-install.sh needs ruby with its yaml library (check: ruby -ryaml -e 'YAML')" >&2; exit 1; }
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 BASE="$(mktemp -d)"
@@ -56,6 +60,78 @@ check "fresh HOME: ensure prints installed" '[[ "$(ensure)" == "amillez plugin: 
 for s in "${AMILLEZ_SKILLS[@]}"; do
   check "fresh HOME: $s installed" 'has_skill "$s"'
 done
+# Codex ignores all of agents/openai.yaml, and so invokes the skill implicitly, when one field fails to deserialize.
+# CODEX mirrors its structs: https://github.com/openai/codex/blob/rust-v0.179.0/codex-rs/skills/src/metadata.rs
+# Psych also reads yes, no, on, and off as booleans, so BOOL reads the raw scalar and rejects anything but true or false.
+INVOCATION_RB='
+BOOL = ->(node) { !node.quoted && node.value.match?(/\A(true|True|TRUE|false|False|FALSE)\z/) }
+PORT = ->(node) { !node.quoted && node.value.match?(/\A\d+\z/) && node.value.to_i <= 65535 }
+PRODUCT = ->(node) { %w[chatgpt CHATGPT codex CODEX atlas ATLAS].include?(node.value) }
+TEXT = ->(_) { true }
+CODEX = {
+  "interface" => %w[display_name short_description icon_small icon_large brand_color default_prompt].to_h { |key| [key, TEXT] },
+  "dependencies" => { "tools" => [
+    %w[type value description transport command url].to_h { |key| [key, TEXT] }
+      .merge("oauth" => { "callbackPort" => PORT, "callback_port" => PORT })
+  ] },
+  "policy" => { "allow_implicit_invocation" => BOOL, "products" => [PRODUCT] }
+}
+
+def fields(node)
+  node.children.each_slice(2).select { |key, _| key.scalar? }.to_h { |key, value| [key.value, value] }
+end
+
+def check_shape(node, shape, name)
+  case shape
+  when Hash
+    node.mapping? or abort "#{name}: expected a mapping"
+    fields(node).each { |key, value| check_shape(value, shape[key], "#{name}: #{key}") if shape[key] }
+  when Array
+    node.sequence? or abort "#{name}: expected a list"
+    node.children.each { |item| check_shape(item, shape[0], name) }
+  else
+    node.scalar? && shape.call(node) or abort "#{name}: invalid value"
+  end
+end
+
+agent, dir = ARGV
+if agent == "claude"
+  path = "#{dir}/SKILL.md"
+  yaml = File.read(path, encoding: "UTF-8")[/\A---\s*\n(.*?)^---\s*$/m, 1] or abort "#{path}: no frontmatter"
+else
+  path = "#{dir}/agents/openai.yaml"
+  yaml = File.exist?(path) ? File.read(path, encoding: "UTF-8") : ""
+end
+docs = YAML.parse_stream(yaml).children
+docs.size > 1 and abort "#{path}: more than one YAML document"
+(puts "implicit"; exit) if docs.empty?
+docs[0].grep(Psych::Nodes::Mapping).each do |mapping|
+  keys = mapping.children.each_slice(2).map(&:first).select(&:scalar?).map(&:value)
+  keys.uniq.size == keys.size or abort "#{path}: duplicate key in #{keys.join(", ")}"
+end
+docs[0].root.mapping? or abort "#{path}: expected a mapping"
+top = fields(docs[0].root)
+if agent == "claude"
+  value, explicit = top["disable-model-invocation"], "true"
+  value.nil? || (value.scalar? && value.value.match?(/\A(true|True|TRUE|false|False|FALSE)\z/)) or abort "#{path}: disable-model-invocation is not true or false"
+else
+  policy = top["policy"]
+  top.delete("policy") if policy && policy.scalar? && !policy.quoted && policy.value.match?(/\A(|~|null|Null|NULL)\z/)
+  top.each { |key, node| check_shape(node, CODEX[key], "#{path}: #{key}") if CODEX[key] }
+  value, explicit = top["policy"] && fields(top["policy"])["allow_implicit_invocation"], "false"
+end
+puts value && value.value.downcase == explicit ? "explicit-only" : "implicit"
+'
+invocation() { ruby -ryaml -e "$INVOCATION_RB" "$1" "$2"; }
+SLASH_ONLY=""
+for s in "${AMILLEZ_SKILLS[@]}"; do
+  for root in .agents .claude; do
+    mode=$(invocation claude "$HOME/$root/skills/$s")
+    [[ "$mode" == explicit-only ]] && SLASH_ONLY="$SLASH_ONLY $s"
+    check "fresh HOME: ~/$root/skills/$s is ${mode:-unreadable} in SKILL.md and for Codex" '[[ -n "$mode" && "$(invocation codex "$HOME/$root/skills/$s")" == "$mode" ]]'
+  done
+done
+check "fresh HOME: frontmatter lists slash-only skills" '[[ -n "$SLASH_ONLY" ]]'
 check "fresh HOME: rules installed" '[[ -f "$HOME/.claude/rules/amillez-models.md" && -f "$HOME/.agents/rules/amillez-models.md" ]]'
 check "fresh HOME: stamp written" '[[ -f "$HOME/.amillez-plugin.json" && -f "$HOME/.agents/amillez-plugin.json" ]]'
 check "fresh HOME: Claude settings allow Read on the proof dir only" '[[ "$(settings)" == '"'"'{"permissions": {"allow": ["Read(~/agent-work/proof/**)"]}}'"'"' ]] || { echo "  got: $(settings 2>&1)"; false; }'
