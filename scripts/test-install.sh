@@ -200,6 +200,40 @@ mkdir -p "$BASE/nopy" && ln -sf "$(command -v bash)" "$(command -v dirname)" "$B
 rc=0; PATH="$BASE/nopy" "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
 check "prune: missing python3 makes --pending exit 2" '[[ $rc == 2 ]]'
 
+export HOME="$BASE/prune-argent"
+mkdir -p "$HOME"
+"$REPO/scripts/update-install.sh" --skip-upstream >/dev/null 2>&1
+ARGENT_CURRENT=(argent-create-e2e argent-lens argent-metro-debugger argent-profiler argent-targets argent-ui-testing)
+ARGENT_RETIRED=(
+  argent-android-emulator-setup
+  argent-device-interact
+  argent-ios-device-interact
+  argent-ios-device-setup
+  argent-ios-simulator-setup
+  argent-macos-app-interact
+  argent-native-profiler
+  argent-qa-e2e
+  argent-react-native-app-workflow
+  argent-react-native-optimization
+  argent-react-native-profiler
+  argent-screen-recording
+  argent-screenshot-diff
+  argent-settings-permissions
+  argent-test-ui-flow
+  argent-tv-interact
+)
+for s in "${ARGENT_CURRENT[@]}" "${ARGENT_RETIRED[@]}"; do seed ".claude/skills/$s"; seed ".agents/skills/$s"; done
+python3 -c 'import json,sys; json.dump({"version": 3, "skills": {n: {"source": "software-mansion/argent"} for n in sys.argv[2:]}}, open(sys.argv[1], "w"))' "$HOME/.agents/.skill-lock.json" "${ARGENT_CURRENT[@]}" "${ARGENT_RETIRED[@]}"
+check "argent upgrade from v0.34.0: ensure prints updated" '[[ "$(ensure)" == "amillez plugin: updated" ]]'
+for s in "${ARGENT_RETIRED[@]}"; do
+  check "argent upgrade: retired $s gone from both roots" '[[ ! -e "$HOME/.claude/skills/$s" && ! -e "$HOME/.agents/skills/$s" ]]'
+done
+for s in "${ARGENT_CURRENT[@]}"; do
+  check "argent upgrade: current $s kept in both roots" 'has_skill "$s"'
+done
+check "argent upgrade: lock keeps the 6 current skills only" '[[ "$(python3 -c "import json,sys; print(\" \".join(sorted(json.load(open(sys.argv[1]))[\"skills\"])))" "$HOME/.agents/.skill-lock.json")" == "${ARGENT_CURRENT[*]}" ]]'
+check "argent upgrade: ensure prints already present once pruned" '[[ "$(ensure)" == "amillez plugin: already present" ]]'
+
 export HOME="$BASE/prune-alias"
 mkdir -p "$HOME/.codex"
 "$REPO/scripts/update-install.sh" --skip-upstream >/dev/null 2>&1

@@ -41,8 +41,8 @@ simfleet sim list | emu list | lane list | agents
 ```
 
 If the server is down and the project has `.sim-fleet/project.json`, start `simfleet serve --no-tray` in
-the background from that project. Otherwise use the raw device path from the
-`argent-ios-simulator-setup` or `argent-android-emulator-setup` skill.
+the background from that project. Otherwise use the raw device path from the `argent-targets` skill,
+which covers booting iOS simulators and Android emulators.
 
 Read [`references/api.md`](references/api.md) when the CLI lacks an operation or another program needs
 the HTTP/WebSocket contract.
@@ -133,8 +133,8 @@ results as missing. Never present partial Android results as complete.
 ## Drive and prove with Argent
 
 simfleet boots, slims, claims, and runs lanes. Argent drives the UI and captures proof. After the lane
-launches, pick the booted device from Argent `list-devices` and follow `argent-device-interact` and
-`argent-test-ui-flow`. Metro health or a successful launch is not proof a feature works.
+launches, pick the booted device from Argent `list-devices` and follow `argent-ui-testing`. Metro health
+or a successful launch is not proof a feature works.
 
 ## Stop
 

@@ -309,6 +309,33 @@
       ],
       "lockSource": "software-mansion/argent",
       "reason": "Argent v0.30.0 renamed these skills to argent-create-e2e and argent-qa-e2e (software-mansion/argent#1459). npx skills add at v0.30.1 installs the new names but leaves the old copies next to them."
+    },
+    {
+      "id": "argent-consolidated",
+      "names": [
+        "argent-android-emulator-setup",
+        "argent-device-interact",
+        "argent-ios-device-interact",
+        "argent-ios-device-setup",
+        "argent-ios-simulator-setup",
+        "argent-macos-app-interact",
+        "argent-native-profiler",
+        "argent-qa-e2e",
+        "argent-react-native-app-workflow",
+        "argent-react-native-optimization",
+        "argent-react-native-profiler",
+        "argent-screen-recording",
+        "argent-screenshot-diff",
+        "argent-settings-permissions",
+        "argent-test-ui-flow",
+        "argent-tv-interact"
+      ],
+      "roots": [
+        "~/.claude/skills",
+        "~/.agents/skills"
+      ],
+      "lockSource": "software-mansion/argent",
+      "reason": "Argent v0.38.0 consolidated its 19 skills into 6 (software-mansion/argent#2332), and v0.39.0 ships the same 6. npx skills add at v0.39.0 installs the 6 but leaves these 16 retired copies next to them."
     }
   ]
 }
