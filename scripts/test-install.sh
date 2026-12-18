@@ -222,8 +222,12 @@ ARGENT_RETIRED=(
   argent-test-ui-flow
   argent-tv-interact
 )
-for s in "${ARGENT_CURRENT[@]}" "${ARGENT_RETIRED[@]}"; do seed ".claude/skills/$s"; seed ".agents/skills/$s"; done
-python3 -c 'import json,sys; json.dump({"version": 3, "skills": {n: {"source": "software-mansion/argent"} for n in sys.argv[2:]}}, open(sys.argv[1], "w"))' "$HOME/.agents/.skill-lock.json" "${ARGENT_CURRENT[@]}" "${ARGENT_RETIRED[@]}"
+seed_argent() {
+  local s
+  for s in "$@"; do seed ".claude/skills/$s"; seed ".agents/skills/$s"; done
+  python3 -c 'import json,sys; json.dump({"version": 3, "skills": {n: {"source": "software-mansion/argent"} for n in sys.argv[2:]}}, open(sys.argv[1], "w"))' "$HOME/.agents/.skill-lock.json" "$@"
+}
+seed_argent "${ARGENT_CURRENT[@]}" "${ARGENT_RETIRED[@]}"
 check "argent upgrade from v0.34.0: ensure prints updated" '[[ "$(ensure)" == "amillez plugin: updated" ]]'
 for s in "${ARGENT_RETIRED[@]}"; do
   check "argent upgrade: retired $s gone from both roots" '[[ ! -e "$HOME/.claude/skills/$s" && ! -e "$HOME/.agents/skills/$s" ]]'
@@ -233,6 +237,33 @@ for s in "${ARGENT_CURRENT[@]}"; do
 done
 check "argent upgrade: lock keeps the 6 current skills only" '[[ "$(python3 -c "import json,sys; print(\" \".join(sorted(json.load(open(sys.argv[1]))[\"skills\"])))" "$HOME/.agents/.skill-lock.json")" == "${ARGENT_CURRENT[*]}" ]]'
 check "argent upgrade: ensure prints already present once pruned" '[[ "$(ensure)" == "amillez plugin: already present" ]]'
+
+ARGENT_V034=(argent-create-e2e argent-lens argent-metro-debugger "${ARGENT_RETIRED[@]}")
+sorted() { printf '%s\n' "$@" | sort | xargs; }
+argent_in() { sorted $(ls "$HOME/$1/skills" | grep '^argent-'); }
+argent_lock() { sorted $(python3 -c 'import json,sys; print(*json.load(open(sys.argv[1]))["skills"])' "$HOME/.agents/.skill-lock.json"); }
+for cmd in "update-install.sh --skip-upstream" "install.sh --groups core"; do
+  export HOME="$BASE/argent-old-${cmd%%.*}"
+  mkdir -p "$HOME/.agents"
+  seed_argent "${ARGENT_V034[@]}"
+  groups=(); [[ "$cmd" == *core ]] && groups=(--groups core)
+  "$REPO"/scripts/$cmd >/dev/null 2>&1
+  check "argent v0.34.0 only, $cmd: all 19 kept in both roots" '[[ "$(argent_in .claude)" == "$(sorted "${ARGENT_V034[@]}")" && "$(argent_in .agents)" == "$(sorted "${ARGENT_V034[@]}")" ]]'
+  check "argent v0.34.0 only, $cmd: all 19 lock entries kept" '[[ "$(argent_lock)" == "$(sorted "${ARGENT_V034[@]}")" ]]'
+  check "argent v0.34.0 only, $cmd: ensure prints already present" '[[ "$("$REPO/scripts/ensure-install.sh" --skills-root "$REPO" "${groups[@]+"${groups[@]}"}" 2>&1 | tail -1)" == "amillez plugin: already present" ]]'
+done
+
+seed .claude/skills/argent-targets && seed .claude/skills/argent-ui-testing
+"$REPO/scripts/prune-skills.sh" >/dev/null
+check "argent replacements: 2 of 3 in a root prune nothing there" '[[ "$(argent_in .claude)" == "$(sorted "${ARGENT_V034[@]}" argent-targets argent-ui-testing)" ]]'
+seed .claude/skills/argent-profiler
+"$REPO/scripts/prune-skills.sh" >/dev/null
+check "argent replacements: all 3 in ~/.claude only prune the 16 there" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" ]]'
+check "argent replacements: ~/.agents without them keeps its 19 and the lock" '[[ "$(argent_in .agents)" == "$(sorted "${ARGENT_V034[@]}")" && "$(argent_lock)" == "$(sorted "${ARGENT_V034[@]}")" ]]'
+check "argent replacements: nothing pending while ~/.agents lacks them" '! "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1'
+for s in argent-targets argent-ui-testing argent-profiler; do seed ".agents/skills/$s"; done
+"$REPO/scripts/prune-skills.sh" >/dev/null
+check "argent replacements: in both roots prune the 16 and their lock entries" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" && "$(argent_in .agents)" == "${ARGENT_CURRENT[*]}" && "$(argent_lock)" == "argent-create-e2e argent-lens argent-metro-debugger" ]]'
 
 export HOME="$BASE/prune-alias"
 mkdir -p "$HOME/.codex"
