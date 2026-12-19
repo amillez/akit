@@ -407,10 +407,28 @@ for stop in 1 2 3; do
   check "interrupt after $stop: nothing stays pending" '[[ $rc == 1 ]]'
 done
 
+# Exit the real prune right after its Nth move, or just before the first one for 0.
+mkdir -p "$BASE/stop"
+cat > "$BASE/stop/sitecustomize.py" <<'PY'
+import os, shutil
+move, left = shutil.move, int(os.environ["PRUNE_STOP_AFTER"])
+def stopping_move(src, dst):
+    global left
+    if left:
+        move(src, dst)
+        left -= 1
+    if not left:
+        os._exit(99)
+shutil.move = stopping_move
+PY
+stop_after() { PYTHONPATH="$BASE/stop" PRUNE_STOP_AFTER="$1" "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1; }
+
 chain_home "$BASE/argent-strand"
+rm "$HOME/.agents/skills/my-qa"
 mkdir -p "$HOME/.agent-work-skill-prune-backup/$(date +%F)/.claude/skills"
 ln -s /tmp/not-a-retired-skill "$HOME/.agent-work-skill-prune-backup/$(date +%F)/.claude/skills/my-qa"
-backup_move "$HOME/.claude/skills/my-qa"
+stop_after 1
+ln -s "../../.claude/skills/my-qa" "$HOME/.agents/skills/my-qa"
 pending="$("$REPO/scripts/prune-skills.sh" --pending 2>/dev/null || true)"
 check "stranded chain: --pending lists the dangling alias, the folder, and the lock" 'grep -q "$HOME/.agents/skills/my-qa" <<<"$pending" && grep -q "$HOME/.agents/skills/argent-qa-e2e" <<<"$pending" && grep -q "#argent-qa-e2e" <<<"$pending"'
 "$REPO/scripts/prune-skills.sh" >/dev/null
@@ -422,30 +440,16 @@ export HOME="$BASE/argent-finished-strand"
 mkdir -p "$HOME/.agents"
 seed_argent "${ARGENT_CURRENT[@]}"
 ln -s "../../.agents/skills/argent-qa-e2e" "$HOME/.claude/skills/my-qa"
+"$REPO/scripts/prune-skills.sh" >/dev/null
 ln -s "../../.claude/skills/my-qa" "$HOME/.agents/skills/my-qa"
 ln -s "$HOME/gone" "$HOME/.agents/skills/my-gone"
-backup_move "$HOME/.claude/skills/my-qa"
 check "finished strand, folder and lock entry already gone: --pending lists only the dangling alias" '[[ "$(skill_plan)" == "$HOME/.agents/skills/my-qa" ]]'
 "$REPO/scripts/prune-skills.sh" >/dev/null
 check "finished strand: the alias is gone, and a dangling link that never led to a retired skill stays" '[[ "$(dangling)" == "$HOME/.agents/skills/my-gone" ]]'
 rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
 check "finished strand: nothing stays pending" '[[ $rc == 1 ]]'
 
-# Exit the real prune right after its Nth move.
-mkdir -p "$BASE/stop"
-cat > "$BASE/stop/sitecustomize.py" <<'PY'
-import os, shutil
-move, left = shutil.move, int(os.environ["PRUNE_STOP_AFTER"])
-def stopping_move(src, dst):
-    global left
-    move(src, dst)
-    left -= 1
-    if not left:
-        os._exit(99)
-shutil.move = stopping_move
-PY
-stop_after() { PYTHONPATH="$BASE/stop" PRUNE_STOP_AFTER="$1" "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1; }
-for stop in 1 2 3 4; do
+for stop in 0 1 2 3 4; do
   chain_home "$BASE/argent-stop-$stop"
   ln -s "$HOME/.agents/skills/my-qa/." "$HOME/.claude/skills/a-qa"
   rc=0; stop_after "$stop" || rc=$?
@@ -455,6 +459,68 @@ for stop in 1 2 3 4; do
   rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
   check "prune stopped after move $stop of 4: the retry finishes and nothing stays pending" '[[ $rc == 1 && -z "$(dangling)" && "$(sorted $(ls "$HOME/.claude/skills"))" == "${ARGENT_CURRENT[*]}" && "$(sorted $(ls "$HOME/.agents/skills"))" == "${ARGENT_CURRENT[*]}" ]]'
 done
+
+export HOME="$BASE/argent-suffix"
+mkdir -p "$HOME/.agents"
+seed_argent "${ARGENT_CURRENT[@]}"
+seed .agents/skills/argent-qa-e2e
+ln -s "$HOME/.agents/skills/argent-qa-e2e" "$HOME/.claude/skills/my-qa-1"
+"$REPO/scripts/prune-skills.sh" >/dev/null
+B="$HOME/.agent-work-skill-prune-backup/$(date +%F)"
+ln -s "$HOME/.claude/skills/my-qa" "$HOME/.agents/skills/my-gone"
+rc=0; pending="$("$REPO/scripts/prune-skills.sh" --pending 2>/dev/null)" || rc=$?
+check "backup suffix: a link to my-qa, which never existed, is not pending after my-qa-1 moved" '[[ -L "$B/.claude/skills/my-qa-1" && $rc == 1 && -z "$pending" ]]'
+"$REPO/scripts/prune-skills.sh" >/dev/null
+check "backup suffix: that link stays" '[[ -L "$HOME/.agents/skills/my-gone" ]]'
+ln -s "$HOME/.claude/skills/my-qa-1" "$HOME/.agents/skills/my-alias"
+check "backup suffix: a link to the moved my-qa-1 is pending" '[[ "$(skill_plan)" == "$HOME/.agents/skills/my-alias" ]]'
+printf '{"from": "cut off' >> "$HOME/.agent-work-skill-prune-backup/moves.jsonl"
+ln -s "$HOME/.agents/skills/argent-qa-e2e" "$HOME/.claude/skills/my-late"
+"$REPO/scripts/prune-skills.sh" >/dev/null
+ln -s "$HOME/.claude/skills/my-late" "$HOME/.agents/skills/my-later"
+check "cut-off move record: the moves recorded after it still count" '[[ "$(skill_plan)" == "$HOME/.agents/skills/my-later" ]]'
+
+mkdir -p "$BASE/case" && if [[ -d "$BASE/CASE" ]]; then
+  locked_to() { python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["skills"]["argent-qa-e2e"]={"source":sys.argv[2]}; json.dump(d,open(p,"w"))' "$HOME/.agents/.skill-lock.json" "$1"; }
+  case_home() {
+    export HOME="$1"
+    mkdir -p "$HOME/.agents" "$HOME/shared/qa"
+    echo body > "$HOME/shared/qa/SKILL.md"
+    seed_argent "${ARGENT_CURRENT[@]}"
+    ln -s "$HOME/shared/qa" "$HOME/.claude/skills/Argent-QA-e2e"
+    locked_to software-mansion/argent
+  }
+  case_home "$BASE/argent-case-entry"
+  check "Argent-QA-e2e: --pending lists the link once, then the lock entry" '[[ "$("$REPO/scripts/prune-skills.sh" --pending)" == "$HOME/.claude/skills/Argent-QA-e2e"$'"'\n'"'"$HOME/.agents/.skill-lock.json#argent-qa-e2e" ]]'
+  rc=0; "$REPO/scripts/install.sh" --skip-upstream >/dev/null 2>&1 || rc=$?
+  check "Argent-QA-e2e: install.sh moves the link once, drops the lock entry, and reaches the stamp" '[[ $rc == 0 && ! -L "$HOME/.claude/skills/Argent-QA-e2e" && "$(argent_lock)" == "${ARGENT_CURRENT[*]}" && -f "$HOME/.amillez-plugin.json" && "$(grep -c "^.* pruned (argent-consolidated): " "$HOME/.agent-work-skill-prune-backup/prune.log")" == 1 ]]'
+  case_home "$BASE/argent-case-foreign"
+  locked_to me/skills
+  rc=0; "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1 || rc=$?
+  check "Argent-QA-e2e: a lock entry from another source still keeps it" '[[ $rc == 0 && -f "$HOME/.claude/skills/Argent-QA-e2e/SKILL.md" ]] && grep -q me/skills "$HOME/.agents/.skill-lock.json"'
+  case_home "$BASE/argent-case-root"
+  mv "$HOME/.claude/skills/Argent-QA-e2e" "$HOME/.agents/skills/" && rm -r "$HOME/.claude/skills" && ln -s "$HOME/.AGENTS/Skills" "$HOME/.claude/skills"
+  rc=0; "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1 || rc=$?
+  check "~/.claude/skills -> ~/.AGENTS/Skills: the shared entry moves once" '[[ $rc == 0 && ! -L "$HOME/.agents/skills/Argent-QA-e2e" && "$(argent_lock)" == "${ARGENT_CURRENT[*]}" ]]'
+  python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m["prune"]=[{"id":"t","names":["orchestrate-agents"],"roots":["~/.claude/skills"]}]; json.dump(m,open(sys.argv[2],"w"))' "$REPO/manifest.json" "$HOME/guard-manifest.json"
+  mkdir -p "$HOME/.agents/skills/Orchestrate-Agents"
+  "$REPO/scripts/prune-skills.sh" --manifest "$HOME/guard-manifest.json" >/dev/null 2>&1
+  check "Orchestrate-Agents: a name akit still installs is kept in any letter case" '[[ -d "$HOME/.agents/skills/Orchestrate-Agents" ]]'
+
+  chain_home "$BASE/argent-case-strand"
+  rm "$HOME/.agents/skills/my-qa"
+  rc=0; stop_after 1 || rc=$?
+  ln -s "$HOME/.claude/skills/MY-QA" "$HOME/.agents/skills/my-alias"
+  ln -s "$HOME/.claude/skills/MY-GONE" "$HOME/.agents/skills/my-gone"
+  check "stranded MY-QA: --pending lists the alias and the folder" '[[ $rc == 99 && "$(skill_plan | sort)" == "$HOME/.agents/skills/argent-qa-e2e"$'"'\n'"'"$HOME/.agents/skills/my-alias" ]]'
+  "$REPO/scripts/prune-skills.sh" >/dev/null
+  check "stranded MY-QA: the retry moves the alias and keeps a link that never led to a retired skill" '[[ "$(dangling)" == "$HOME/.agents/skills/my-gone" && ! -e "$HOME/.agents/skills/argent-qa-e2e" ]]'
+  ln -s "$HOME/.agents/skills/ARGENT-QA-E2E" "$HOME/.claude/skills/my-upper"
+  "$REPO/scripts/prune-skills.sh" >/dev/null
+  check "stranded ARGENT-QA-E2E: a link to the retired folder that already left moves too" '[[ "$(dangling)" == "$HOME/.agents/skills/my-gone" ]]'
+else
+  echo "skip: letter-case checks need a case-insensitive disk"
+fi
 
 export HOME="$BASE/argent-spellings"
 mkdir -p "$HOME/.agents"
