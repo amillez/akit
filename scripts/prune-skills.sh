@@ -14,7 +14,10 @@ described under requires; other skills akit never installed stay where they are.
 Each match is moved, not deleted, to
   ~/.agent-work-skill-prune-backup/<YYYY-MM-DD>/<dir under HOME>/<name>
 (<name>-1, <name>-2, ... if that exists) and logged to stdout and
-~/.agent-work-skill-prune-backup/prune.log.
+~/.agent-work-skill-prune-backup/prune.log. Before each move, moves.jsonl next
+to it records the path, its backup path, and, for a symlink, where it pointed.
+A later run reads that to find symlinks that led to a retired skill through a
+symlink that already moved.
 When an entry sets lockSource, its names are also dropped from
 ~/.agents/.skill-lock.json (backed up first) if their source matches, so
 `npx skills update -g` does not bring them back. A folder whose lock entry
@@ -64,7 +67,7 @@ done
 
 command -v python3 >/dev/null || { echo "error: python3 not found" >&2; exit 2; }
 exec python3 - "$MANIFEST" "$ROOT" "$PENDING" "$READY" <<'PY'
-import datetime, glob, json, os, re, shutil, sys
+import datetime, json, os, shutil, sys
 
 def fail(kind, err, tb):
     sys.stdout.flush()
@@ -108,26 +111,59 @@ _, lock = read_lock()
 
 backup_root = os.path.join(home, ".agent-work-skill-prune-backup")
 
+def folds_case(folder):
+    """Whether the folder finds its entries in any letter case."""
+    try:
+        names = os.listdir(folder)
+    except OSError:
+        return False
+    return any(n.swapcase() not in names and os.path.lexists(os.path.join(folder, n.swapcase())) for n in names)
+
 def file_id(path):
     """One id for every spelling of a path (letter case, macOS firmlinks). A missing path is its parent's id and its name."""
     try:
         st = os.lstat(path)
         return st.st_dev, st.st_ino
     except OSError:
-        return file_id(os.path.dirname(path)), os.path.basename(path)
+        parent, name = os.path.split(path)
+        return file_id(parent), name.casefold() if folds_case(parent) else name
 
-def link_targets(path, real_roots):
-    """Where the symlink at path points. For a missing path in a root, where the links a prune moved from there pointed."""
+def names_entry(name, path):
+    """Whether name is the name of the entry at path, in any letter case the disk accepts."""
+    folder, own = os.path.split(path)
+    return name == own or (name.casefold() == own.casefold() and file_id(os.path.join(folder, name)) == file_id(path))
+
+moves_path = os.path.join(backup_root, "moves.jsonl")
+
+def read_moved_links():
+    """Where each symlink that a prune moved pointed, by the id of the path it left. Only symlinks still in the backup count."""
+    by_backup = {}
+    if os.path.isfile(moves_path):
+        with open(moves_path) as f:
+            for line in f:
+                try:
+                    move = json.loads(line)
+                except ValueError:  # A blank line, or one cut off when a prune was killed.
+                    continue
+                if move["target"] and os.path.islink(move["to"]):
+                    # A prune killed before its move leaves a record for a path that a later move can take, so the last one wins.
+                    by_backup[file_id(move["to"])] = move
+    moved = {}
+    for move in by_backup.values():
+        moved.setdefault(file_id(move["from"]), set()).add(move["target"])
+    return moved
+
+moved_links = read_moved_links()
+
+def link_targets(path):
+    """Where the symlink at path points. For a missing path, where the symlinks that a prune moved from there pointed."""
     if os.path.islink(path):
         return {os.readlink(path)}
     if os.path.lexists(path):
         return set()
-    parent, name = os.path.split(path)
-    backups = [b for r, real_root in real_roots.items() if file_id(real_root) == file_id(parent)
-               for b in glob.glob(os.path.join(glob.escape(backup_root), "*", glob.escape(os.path.relpath(expand(r), home)), glob.escape(name) + "*"))]
-    return {os.readlink(b) for b in backups if os.path.islink(b) and re.fullmatch(r"(-\d+)?", os.path.basename(b)[len(name):])}
+    return moved_links.get(file_id(path), set())
 
-def passes_through(path, real_roots):
+def passes_through(path):
     """Ids of every file, directory, and symlink that opening path goes through, path included."""
     found, tried = set(), set()
     todo = [(os.path.dirname(path), (os.path.basename(path),), 0)]
@@ -139,7 +175,7 @@ def passes_through(path, real_roots):
         for i, part in enumerate(parts):
             at = os.path.normpath(os.path.join(at, part))
             found.add(file_id(at))
-            targets = link_targets(at, real_roots)
+            targets = link_targets(at)
             if targets:
                 todo += [(os.sep if os.path.isabs(t) else os.path.dirname(at), (*t.split(os.sep), *parts[i + 1:]), hops + 1) for t in targets]
                 break
@@ -156,16 +192,17 @@ for entry in manifest.get("prune", []):
     # Paths that move together or not at all: listed folders and, when the entry sets requires, the symlinks that go through them.
     groups = []
     for r, real_root in real_roots.items():
-        names = list(entry["names"])
-        if requires and os.path.isdir(real_root):
-            names += sorted(n for n in os.listdir(real_root) if n not in names and os.path.islink(os.path.join(real_root, n)))
-        for name in names:
+        # The names on disk, not the listed spellings, so each entry comes up once.
+        for name in sorted(os.listdir(real_root)) if os.path.isdir(real_root) else []:
             src = os.path.join(expand(r), name)
             # The folder itself may be a symlink; it moves as a link, so resolve only its parent.
             real_src = os.path.join(real_root, name)
-            if not os.path.lexists(src) or real_src in seen:
+            if not any(names_entry(n, real_src) for n in entry["names"]) and not (requires and os.path.islink(real_src)):
                 continue
-            through = passes_through(real_src, real_roots) if requires else {file_id(real_src)}
+            entry_key = file_id(real_root), name
+            if entry_key in seen:
+                continue
+            through = passes_through(real_src) if requires else {file_id(real_src)}
             group = {"folders": through & listed, "moves": [], "held": r in waiting}
             if not group["folders"]:
                 continue
@@ -177,16 +214,16 @@ for entry in manifest.get("prune", []):
                 print(f"skip: {src} resolves to {real_src}, outside HOME or protected", file=sys.stderr)
                 group["held"] = True
                 continue
-            if name in installed and any(inside(real_root, i) for i in install_roots):
+            if any(names_entry(n, real_src) for n in installed) and any(inside(real_root, i) for i in install_roots):
                 print(f"skip: {src} is still installed by akit", file=sys.stderr)
                 group["held"] = True
                 continue
-            found = lock_source(lock, name)
-            if want and found not in (None, want):
-                print(f"skip: {src} is locked to {found}, not {want}", file=sys.stderr)
+            found = {lock_source(lock, n) for n in (lock or {}).get("skills", {}) if names_entry(n, real_src)} - {None, want}
+            if want and found:
+                print(f"skip: {src} is locked to {', '.join(sorted(found))}, not {want}", file=sys.stderr)
                 group["held"] = True
                 continue
-            seen.add(real_src)
+            seen.add(entry_key)
             group["moves"].append((len(through), (entry["id"], r, src)))
     # A symlink goes through everything its target goes through, plus itself. So the longest way goes first,
     # and a prune that stops between two moves leaves no symlink to something it already moved.
@@ -229,6 +266,8 @@ if not moves and not lock_keys:
 
 os.makedirs(backup_root, exist_ok=True)
 log = open(os.path.join(backup_root, "prune.log"), "a", buffering=1)
+moves_log = open(moves_path, "a", buffering=1)
+moves_log.write("\n")  # Ends a line that a killed prune cut off.
 
 def record(line):
     print(line)
@@ -245,6 +284,10 @@ for entry_id, r, src in moves:
     rel = os.path.relpath(expand(r), home)
     dest = free_path(os.path.join(day_dir, rel, os.path.basename(src)))
     os.makedirs(os.path.dirname(dest), exist_ok=True)
+    real_src = os.path.join(os.path.realpath(expand(r)), os.path.basename(src))
+    target = os.readlink(src) if os.path.islink(src) else None
+    # Recorded before the move, so a prune killed right after it still leaves the record.
+    moves_log.write(json.dumps({"from": real_src, "to": dest, "target": target}) + "\n")
     shutil.move(src, dest)
     record(f"pruned ({entry_id}): {src} -> {dest}")
 
