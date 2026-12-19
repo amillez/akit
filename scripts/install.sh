@@ -144,7 +144,7 @@ if [[ "$SKIP_UPSTREAM" -eq 0 ]]; then
 
   if [[ "$WANT_MOBILE" -eq 1 ]]; then
     # Argent: all skills, pinned to the ref in manifest.json
-    npx -y skills add "software-mansion/argent/packages/skills/skills#v0.34.0" --skill '*' --agent '*' -g -y --copy
+    npx -y skills add "software-mansion/argent/packages/skills/skills#v0.39.0" --skill '*' --agent '*' -g -y --copy
 
     npx -y skills add emilkowalski/skills --skill animate-expo --skill apple-design --skill review-animations --agent '*' -g -y --copy
   fi
@@ -160,7 +160,7 @@ if [[ "$SKIP_UPSTREAM" -eq 0 ]]; then
 
     # Margelo: pinned to the commit in manifest.json.
     # nitro-fetch is the skill name; its upstream folder is react-native-nitro-fetch.
-    npx -y skills add "margelo/react-native-skills#1e9e17be6f41c838db472d6a4b943fc26355a3be" \
+    npx -y skills add "margelo/react-native-skills#d774c5108c38ecf33dd9ecef5c55ee699ce268d0" \
       --skill api-design \
       --skill build-nitro-modules \
       --skill cpp \
