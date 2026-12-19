@@ -331,6 +331,145 @@ check "argent link locked to another source: link and folder kept" '[[ -f "$HOME
 rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
 check "argent link locked to another source: nothing stays pending" '[[ $rc == 1 ]]'
 
+# `/.`, a trailing slash, and `sub/..` are the same folder. A foreign lock keeps it.
+export HOME="$BASE/argent-dot-foreign"
+mkdir -p "$HOME/shared/argent-qa-e2e" "$HOME/.agents"
+echo body > "$HOME/shared/argent-qa-e2e/SKILL.md"
+seed_argent "${ARGENT_CURRENT[@]}"
+ln -s "$HOME/shared/argent-qa-e2e" "$HOME/.claude/skills/argent-qa-e2e"
+ln -s "$HOME/.claude/skills/argent-qa-e2e/." "$HOME/.agents/skills/my-qa"
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["skills"]["argent-qa-e2e"]={"source":"software-mansion/argent"}; d["skills"]["my-qa"]={"source":"me/skills"}; json.dump(d,open(p,"w"))' "$HOME/.agents/.skill-lock.json"
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+check "dot target locked to another source: my-qa stays readable and the retired symlink stays" '[[ -f "$HOME/.agents/skills/my-qa/SKILL.md" && -L "$HOME/.claude/skills/argent-qa-e2e" && -f "$HOME/shared/argent-qa-e2e/SKILL.md" && -z "$(dangling)" ]]'
+rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
+check "dot target locked to another source: nothing stays pending" '[[ $rc == 1 ]]'
+
+export HOME="$BASE/argent-dot-alias"
+mkdir -p "$HOME/shared/argent-qa-e2e/sub" "$HOME/.agents"
+echo body > "$HOME/shared/argent-qa-e2e/SKILL.md"
+seed_argent "${ARGENT_CURRENT[@]}"
+ln -s "$HOME/shared/argent-qa-e2e" "$HOME/.claude/skills/argent-qa-e2e"
+ln -s "$HOME/.claude/skills/argent-qa-e2e/." "$HOME/.agents/skills/my-qa"
+ln -s "$HOME/.claude/skills/argent-qa-e2e/" "$HOME/.agents/skills/my-slash"
+ln -s "$HOME/.claude/skills/argent-qa-e2e/sub/.." "$HOME/.claude/skills/my-dotdot"
+python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["skills"]["argent-qa-e2e"]={"source":"software-mansion/argent"}; json.dump(d,open(p,"w"))' "$HOME/.agents/.skill-lock.json"
+"$REPO/scripts/prune-skills.sh" >/dev/null
+B="$HOME/.agent-work-skill-prune-backup/$(date +%F)"
+check "dot aliases: my-qa, my-slash, and my-dotdot move with the retired symlink" '[[ ! -e "$HOME/.agents/skills/my-qa" && ! -L "$HOME/.agents/skills/my-qa" && ! -e "$HOME/.agents/skills/my-slash" && ! -L "$HOME/.agents/skills/my-slash" && ! -e "$HOME/.claude/skills/my-dotdot" && ! -L "$HOME/.claude/skills/my-dotdot" && ! -e "$HOME/.claude/skills/argent-qa-e2e" && ! -L "$HOME/.claude/skills/argent-qa-e2e" && -z "$(dangling)" ]]'
+check "dot aliases: the links are in the backup and the shared directory stays" '[[ -L "$B/.agents/skills/my-qa" && -L "$B/.agents/skills/my-slash" && -L "$B/.claude/skills/my-dotdot" && -L "$B/.claude/skills/argent-qa-e2e" && -f "$HOME/shared/argent-qa-e2e/SKILL.md" ]]'
+rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
+check "dot aliases: nothing stays pending" '[[ $rc == 1 ]]'
+
+# agents/my-qa -> claude/my-qa -> the retired directory. A stop between moves must stay listed.
+skill_plan() { "$REPO/scripts/prune-skills.sh" --pending 2>/dev/null | grep -v '#' || true; }
+backup_move() {
+  local src="$1" rel dir base path n
+  rel="${src#"$HOME"/}"
+  dir="$HOME/.agent-work-skill-prune-backup/$(date +%F)/$(dirname "$rel")"
+  mkdir -p "$dir"
+  base="$(basename "$src")"
+  path="$dir/$base"
+  n=0
+  while [[ -e "$path" || -L "$path" ]]; do
+    n=$((n + 1))
+    path="$dir/$base-$n"
+  done
+  mv "$src" "$path"
+}
+chain_home() {
+  export HOME="$1"
+  mkdir -p "$HOME/.agents"
+  seed_argent "${ARGENT_CURRENT[@]}"
+  rm -rf "$HOME/.claude/skills/argent-qa-e2e" "$HOME/.agents/skills/argent-qa-e2e"
+  mkdir -p "$HOME/.agents/skills/argent-qa-e2e"
+  echo retired > "$HOME/.agents/skills/argent-qa-e2e/SKILL.md"
+  ln -s "../../.agents/skills/argent-qa-e2e" "$HOME/.claude/skills/my-qa"
+  ln -s "../../.claude/skills/my-qa" "$HOME/.agents/skills/my-qa"
+  python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["skills"]["argent-qa-e2e"]={"source":"software-mansion/argent"}; json.dump(d,open(p,"w"))' "$HOME/.agents/.skill-lock.json"
+}
+for stop in 1 2 3; do
+  chain_home "$BASE/argent-interrupt-$stop"
+  plan="$(skill_plan)"
+  check "interrupt after $stop: the chain plans three moves" '[[ "$(printf "%s\n" "$plan" | grep -c .)" == 3 ]]'
+  n=0
+  while IFS= read -r line; do
+    [[ -z "$line" ]] && continue
+    n=$((n + 1))
+    [[ "$n" -le "$stop" ]] && backup_move "$line"
+  done <<<"$plan"
+  rest="$(skill_plan)"
+  expect="$(printf "%s\n" "$plan" | tail -n +"$((stop + 1))" | grep -v '^$' || true)"
+  check "interrupt after $stop: --pending lists the unfinished moves" '[[ "$(printf "%s\n" "$rest" | sort)" == "$(printf "%s\n" "$expect" | sort)" ]]'
+  check "interrupt after $stop: --pending still lists the lock entry" 'grep -q "#argent-qa-e2e" <<<"$("$REPO/scripts/prune-skills.sh" --pending 2>/dev/null)"'
+  "$REPO/scripts/prune-skills.sh" >/dev/null
+  check "interrupt after $stop: retry finishes the chain and leaves no dangling symlink" '[[ -z "$(dangling)" && ! -e "$HOME/.claude/skills/my-qa" && ! -L "$HOME/.claude/skills/my-qa" && ! -e "$HOME/.agents/skills/my-qa" && ! -L "$HOME/.agents/skills/my-qa" && ! -e "$HOME/.agents/skills/argent-qa-e2e" ]]'
+  rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
+  check "interrupt after $stop: nothing stays pending" '[[ $rc == 1 ]]'
+done
+
+chain_home "$BASE/argent-strand"
+mkdir -p "$HOME/.agent-work-skill-prune-backup/$(date +%F)/.claude/skills"
+ln -s /tmp/not-a-retired-skill "$HOME/.agent-work-skill-prune-backup/$(date +%F)/.claude/skills/my-qa"
+backup_move "$HOME/.claude/skills/my-qa"
+pending="$("$REPO/scripts/prune-skills.sh" --pending 2>/dev/null || true)"
+check "stranded chain: --pending lists the dangling alias, the folder, and the lock" 'grep -q "$HOME/.agents/skills/my-qa" <<<"$pending" && grep -q "$HOME/.agents/skills/argent-qa-e2e" <<<"$pending" && grep -q "#argent-qa-e2e" <<<"$pending"'
+"$REPO/scripts/prune-skills.sh" >/dev/null
+check "stranded chain: retry removes the dangling alias and the folder" '[[ -z "$(dangling)" && ! -L "$HOME/.agents/skills/my-qa" && ! -e "$HOME/.agents/skills/my-qa" && ! -e "$HOME/.agents/skills/argent-qa-e2e" ]]'
+rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
+check "stranded chain: nothing stays pending" '[[ $rc == 1 ]]'
+
+export HOME="$BASE/argent-finished-strand"
+mkdir -p "$HOME/.agents"
+seed_argent "${ARGENT_CURRENT[@]}"
+ln -s "../../.agents/skills/argent-qa-e2e" "$HOME/.claude/skills/my-qa"
+ln -s "../../.claude/skills/my-qa" "$HOME/.agents/skills/my-qa"
+ln -s "$HOME/gone" "$HOME/.agents/skills/my-gone"
+backup_move "$HOME/.claude/skills/my-qa"
+check "finished strand, folder and lock entry already gone: --pending lists only the dangling alias" '[[ "$(skill_plan)" == "$HOME/.agents/skills/my-qa" ]]'
+"$REPO/scripts/prune-skills.sh" >/dev/null
+check "finished strand: the alias is gone, and a dangling link that never led to a retired skill stays" '[[ "$(dangling)" == "$HOME/.agents/skills/my-gone" ]]'
+rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
+check "finished strand: nothing stays pending" '[[ $rc == 1 ]]'
+
+# Exit the real prune right after its Nth move.
+mkdir -p "$BASE/stop"
+cat > "$BASE/stop/sitecustomize.py" <<'PY'
+import os, shutil
+move, left = shutil.move, int(os.environ["PRUNE_STOP_AFTER"])
+def stopping_move(src, dst):
+    global left
+    move(src, dst)
+    left -= 1
+    if not left:
+        os._exit(99)
+shutil.move = stopping_move
+PY
+stop_after() { PYTHONPATH="$BASE/stop" PRUNE_STOP_AFTER="$1" "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1; }
+for stop in 1 2 3 4; do
+  chain_home "$BASE/argent-stop-$stop"
+  ln -s "$HOME/.agents/skills/my-qa/." "$HOME/.claude/skills/a-qa"
+  rc=0; stop_after "$stop" || rc=$?
+  check "prune stopped after move $stop of 4: no dangling symlink" '[[ $rc == 99 && -z "$(dangling)" ]]'
+  check "prune stopped after move $stop of 4: --pending lists the $((4 - stop)) left and the lock entry" '[[ "$(skill_plan | grep -c .)" == $((4 - stop)) ]] && "$REPO/scripts/prune-skills.sh" --pending | grep -q "#argent-qa-e2e"'
+  "$REPO/scripts/prune-skills.sh" >/dev/null
+  rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
+  check "prune stopped after move $stop of 4: the retry finishes and nothing stays pending" '[[ $rc == 1 && -z "$(dangling)" && "$(sorted $(ls "$HOME/.claude/skills"))" == "${ARGENT_CURRENT[*]}" && "$(sorted $(ls "$HOME/.agents/skills"))" == "${ARGENT_CURRENT[*]}" ]]'
+done
+
+export HOME="$BASE/argent-spellings"
+mkdir -p "$HOME/.agents"
+seed_argent "${ARGENT_CURRENT[@]}" argent-qa-e2e
+ln -s "$HOME/.agents/skills" "$HOME/via"
+ln -s "$HOME/via//argent-lens/.././argent-qa-e2e//" "$HOME/.claude/skills/my-mixed"
+ln -s "../../.agents/skills/argent-qa-e2e/../argent-lens" "$HOME/.claude/skills/my-through"
+ln -s "$HOME/.agents/skills/argent-lens/." "$HOME/.claude/skills/my-lens"
+ln -s "$HOME/.agents/.skill-lock.json/x" "$HOME/.claude/skills/my-file"
+ln -s my-loop "$HOME/.claude/skills/my-loop"
+[[ -d "$HOME/.AGENTS" ]] && ln -s "$HOME/.AGENTS/Skills/Argent-QA-e2e" "$HOME/.claude/skills/my-case"
+"$REPO/scripts/prune-skills.sh" >/dev/null
+check "link spellings: every link that goes through the retired folder moves with it, in any letter case the disk accepts" '[[ ! -e "$HOME/.agents/skills/argent-qa-e2e" && ! -L "$HOME/.claude/skills/my-mixed" && ! -L "$HOME/.claude/skills/my-through" && ! -L "$HOME/.claude/skills/my-case" ]]'
+check "link spellings: a dot link to a current skill, a broken link, and a loop stay" '[[ -f "$HOME/.claude/skills/my-lens/SKILL.md" && -L "$HOME/.claude/skills/my-file" && -L "$HOME/.claude/skills/my-loop" ]]'
+
 export HOME="$BASE/prune-alias"
 mkdir -p "$HOME/.codex"
 "$REPO/scripts/update-install.sh" --skip-upstream >/dev/null 2>&1
