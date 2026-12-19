@@ -8,8 +8,8 @@ Usage: ./scripts/prune-skills.sh [--pending [--ready]] [--manifest /path/to/mani
 
 Reads the `prune` list in manifest.json. Each entry names skill folders and
 the user skill dirs (~/.claude/skills, ~/.agents/skills, ~/.codex/skills) to
-remove them from. Only listed names are touched; skills akit never installed
-stay where they are.
+remove them from. Only listed names are touched, plus the symlinks to them
+described under requires; other skills akit never installed stay where they are.
 
 Each match is moved, not deleted, to
   ~/.agent-work-skill-prune-backup/<YYYY-MM-DD>/<dir under HOME>/<name>
@@ -21,8 +21,10 @@ When an entry sets lockSource, its names are also dropped from
 names another source is left alone.
 When an entry sets requires, its names leave a root only once that root holds
 every skill in requires, and its lock entries go only once every root does.
-A folder that symlinks in the entry's roots point at moves together with those
-symlinks, once every root involved is ready. Until then both stay.
+A folder that symlinks in the entry's roots lead to moves together with those
+symlinks, whatever their names, once every root involved is ready. Until then
+both stay. The symlinks move first, so a prune that stops halfway leaves none
+dangling, and the next run finishes it.
 
 Skipped: a name this akit checkout still installs into a root that resolves
 to ~/.claude/skills or ~/.agents/skills (so a ~/.codex/skills symlink to
@@ -62,7 +64,7 @@ done
 
 command -v python3 >/dev/null || { echo "error: python3 not found" >&2; exit 2; }
 exec python3 - "$MANIFEST" "$ROOT" "$PENDING" "$READY" <<'PY'
-import datetime, json, os, shutil, sys
+import datetime, glob, json, os, re, shutil, sys
 
 def fail(kind, err, tb):
     sys.stdout.flush()
@@ -104,16 +106,43 @@ def lock_source(lock, name):
 
 _, lock = read_lock()
 
-def linked_folder(path, folders):
-    """The last of folders that path is or leads to through symlinks, or None."""
-    found, tried = None, set()
-    while path not in tried:
-        tried.add(path)
-        found = next((f for f in folders if inside(path, f)), found)
-        if not os.path.islink(path):
-            break
-        target = os.path.join(os.path.dirname(path), os.readlink(path).rstrip(os.sep))
-        path = os.path.join(os.path.realpath(os.path.dirname(target)), os.path.basename(target))
+backup_root = os.path.join(home, ".agent-work-skill-prune-backup")
+
+def file_id(path):
+    """One id for every spelling of a path (letter case, macOS firmlinks). A missing path is its parent's id and its name."""
+    try:
+        st = os.lstat(path)
+        return st.st_dev, st.st_ino
+    except OSError:
+        return file_id(os.path.dirname(path)), os.path.basename(path)
+
+def link_targets(path, real_roots):
+    """Where the symlink at path points. For a missing path in a root, where the links a prune moved from there pointed."""
+    if os.path.islink(path):
+        return {os.readlink(path)}
+    if os.path.lexists(path):
+        return set()
+    parent, name = os.path.split(path)
+    backups = [b for r, real_root in real_roots.items() if file_id(real_root) == file_id(parent)
+               for b in glob.glob(os.path.join(glob.escape(backup_root), "*", glob.escape(os.path.relpath(expand(r), home)), glob.escape(name) + "*"))]
+    return {os.readlink(b) for b in backups if os.path.islink(b) and re.fullmatch(r"(-\d+)?", os.path.basename(b)[len(name):])}
+
+def passes_through(path, real_roots):
+    """Ids of every file, directory, and symlink that opening path goes through, path included."""
+    found, tried = set(), set()
+    todo = [(os.path.dirname(path), (os.path.basename(path),), 0)]
+    while todo:
+        at, parts, hops = todo.pop()
+        if (at, parts) in tried or hops > 40:  # 40 is past the kernel's own symlink limit on macOS, so it is a loop.
+            continue
+        tried.add((at, parts))
+        for i, part in enumerate(parts):
+            at = os.path.normpath(os.path.join(at, part))
+            found.add(file_id(at))
+            targets = link_targets(at, real_roots)
+            if targets:
+                todo += [(os.sep if os.path.isabs(t) else os.path.dirname(at), (*t.split(os.sep), *parts[i + 1:]), hops + 1) for t in targets]
+                break
     return found
 
 moves, lock_drops, seen = [], [], set()
@@ -123,9 +152,9 @@ for entry in manifest.get("prune", []):
     waiting = {r for r in entry["roots"] if not all(os.path.isfile(os.path.join(expand(r), n, "SKILL.md")) for n in requires)}
     if pending and not ready_only:
         waiting = set()
-    listed = [os.path.join(real_root, n) for real_root in real_roots.values() for n in entry["names"]]
-    # Folder -> the paths that move with it: itself and, when the entry sets requires, the symlinks to it.
-    units, held = {}, set()
+    listed = {file_id(os.path.join(real_root, n)) for real_root in real_roots.values() for n in entry["names"]}
+    # Paths that move together or not at all: listed folders and, when the entry sets requires, the symlinks that go through them.
+    groups = []
     for r, real_root in real_roots.items():
         names = list(entry["names"])
         if requires and os.path.isdir(real_root):
@@ -136,34 +165,38 @@ for entry in manifest.get("prune", []):
             real_src = os.path.join(real_root, name)
             if not os.path.lexists(src) or real_src in seen:
                 continue
-            folder = linked_folder(real_src, listed) if requires else real_src
-            if folder is None:
+            through = passes_through(real_src, real_roots) if requires else {file_id(real_src)}
+            group = {"folders": through & listed, "moves": [], "held": r in waiting}
+            if not group["folders"]:
                 continue
-            if r in waiting:
-                held.add(folder)
+            for g in [g for g in groups if g["folders"] & group["folders"]]:
+                groups.remove(g)
+                group = {"folders": g["folders"] | group["folders"], "moves": g["moves"] + group["moves"], "held": g["held"] or group["held"]}
+            groups.append(group)
             if not inside(real_src, real_home) or PROTECTED & set(os.path.relpath(real_src, real_home).split(os.sep)):
                 print(f"skip: {src} resolves to {real_src}, outside HOME or protected", file=sys.stderr)
-                held.add(folder)
+                group["held"] = True
                 continue
             if name in installed and any(inside(real_root, i) for i in install_roots):
                 print(f"skip: {src} is still installed by akit", file=sys.stderr)
-                held.add(folder)
+                group["held"] = True
                 continue
             found = lock_source(lock, name)
             if want and found not in (None, want):
                 print(f"skip: {src} is locked to {found}, not {want}", file=sys.stderr)
-                held.add(folder)
+                group["held"] = True
                 continue
             seen.add(real_src)
-            units.setdefault(folder, []).append((entry["id"], r, src))
-    moves += [m for folder, members in units.items() if folder not in held for m in members]
+            group["moves"].append((len(through), (entry["id"], r, src)))
+    # A symlink goes through everything its target goes through, plus itself. So the longest way goes first,
+    # and a prune that stops between two moves leaves no symlink to something it already moved.
+    moves += [m for g in groups if not g["held"] for _, m in sorted(g["moves"], key=lambda m: -m[0])]
     if want and not waiting:
         lock_drops += [(want, n) for n in entry["names"]]
 
 lock_keys = [n for src, n in lock_drops if lock_source(lock, n) == src]
 
 now = datetime.datetime.now()
-backup_root = os.path.join(home, ".agent-work-skill-prune-backup")
 day_dir = os.path.join(backup_root, now.strftime("%Y-%m-%d"))
 
 def backup_problem(d):
