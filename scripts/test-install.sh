@@ -332,6 +332,31 @@ ln -s "$HOME/gone" "$HOME/.claude/skills/argent-tv-interact" && ln -s ../../.age
 "$REPO/scripts/prune-skills.sh" >/dev/null 2>"$HOME/prune.err"
 check "symlinks that lead elsewhere or nowhere: both stay and are reported, the retired folder moves" '[[ -L "$HOME/.claude/skills/argent-tv-interact" && -L "$HOME/.claude/skills/my-lens" && ! -e "$HOME/.agents/skills/argent-qa-e2e" ]] && grep -qF "skip: $HOME/.claude/skills/argent-tv-interact is a symlink" "$HOME/prune.err" && grep -qF "skip: $HOME/.claude/skills/my-lens is a symlink" "$HOME/prune.err"'
 
+# The symlink in ~/.claude/skills points at ~/via, a symlink outside the roots.
+retired_qa_home "$BASE/argent-link-indirect"
+ln -s "$HOME/.agents/skills/argent-qa-e2e/../argent-lens" "$HOME/via" && ln -s "$HOME/via" "$HOME/.claude/skills/my-lens"
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>"$HOME/prune.err"
+check "symlink my-lens -> ~/via -> argent-qa-e2e/../argent-lens: both links, the retired folder, and its lock entry stay" '[[ "$(readlink "$HOME/.claude/skills/my-lens")" == "$HOME/via" && "$(readlink "$HOME/via")" == "$HOME/.agents/skills/argent-qa-e2e/../argent-lens" && -f "$HOME/.claude/skills/my-lens/SKILL.md" && -f "$HOME/.agents/skills/argent-qa-e2e/SKILL.md" ]] && argent_lock | grep -qw argent-qa-e2e'
+check "symlink my-lens -> ~/via -> argent-qa-e2e/../argent-lens: folder reported, nothing pending" 'grep -qF "skip: $HOME/.agents/skills/argent-qa-e2e stays, because the symlink $HOME/.claude/skills/my-lens" "$HOME/prune.err" && not_pending'
+
+retired_qa_home "$BASE/argent-link-indirect-elsewhere"
+ln -s "$HOME/.agents/skills/argent-lens" "$HOME/via" && ln -s "$HOME/via" "$HOME/.claude/skills/my-lens"
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+check "symlink my-lens -> ~/via -> argent-lens: the link still works, the retired folder and its lock entry go" '[[ -f "$HOME/.claude/skills/my-lens/SKILL.md" && ! -e "$HOME/.agents/skills/argent-qa-e2e" && "$(argent_lock)" == "${ARGENT_CURRENT[*]}" ]]'
+
+for kind in cycle 41-hops; do
+  retired_qa_home "$BASE/argent-link-$kind"
+  if [[ "$kind" == cycle ]]; then
+    ln -s hop2 "$HOME/hop1" && ln -s hop1 "$HOME/hop2"
+  else
+    for i in {1..40}; do ln -s "hop$((i + 1))" "$HOME/hop$i"; done
+    ln -s .agents/skills/argent-lens "$HOME/hop41"
+  fi
+  ln -s "$HOME/hop1" "$HOME/.claude/skills/my-hops"
+  "$REPO/scripts/prune-skills.sh" >/dev/null 2>"$HOME/prune.err"
+  check "symlink into a chain that can't be traced ($kind): link, retired folder, and lock entry stay and are reported, nothing pending" '[[ -L "$HOME/.claude/skills/my-hops" && -f "$HOME/.agents/skills/argent-qa-e2e/SKILL.md" ]] && argent_lock | grep -qw argent-qa-e2e && grep -qF "skip: $HOME/.agents/skills/argent-qa-e2e stays, because the symlink $HOME/.claude/skills/my-hops" "$HOME/prune.err" && not_pending'
+done
+
 export PATH="$BASE/bin-argent:$PATH"
 export HOME="$BASE/argent-held"
 mkdir -p "$HOME/.agents"
@@ -369,6 +394,16 @@ if [[ -d "$HOME/.AGENTS" ]]; then
   rc=0; "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1 || rc=$?
   check "~/.claude/skills -> ~/.AGENTS/Skills: the prune moves it once, drops its lock entry, and exits 0" '[[ $rc == 0 && ! -e "$HOME/.agents/skills/argent-qa-e2e" && "$(argent_lock)" == "${ARGENT_CURRENT[*]}" ]] && not_pending'
 
+  retired_qa_home "$BASE/userhome"
+  mv "$HOME/.agents" "$HOME/relocated" && ln -s "$BASE/USERHOME/relocated" "$HOME/.agents"
+  "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+  check "~/.agents -> USERHOME/relocated with HOME userhome: the folder moves, its lock entry goes, nothing pending" '[[ ! -e "$HOME/relocated/skills/argent-qa-e2e" && "$(argent_lock)" == "${ARGENT_CURRENT[*]}" ]] && not_pending'
+
+  retired_qa_home "$BASE/userhome-backup"
+  mkdir "$HOME/backup" && ln -s "$BASE/USERHOME-BACKUP/backup" "$HOME/.agent-work-skill-prune-backup"
+  rc=0; "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1 || rc=$?
+  check "backup dir -> USERHOME-BACKUP/backup with HOME userhome-backup: the folder moves there" '[[ $rc == 0 && -f "$HOME/backup/$(date +%F)/.agents/skills/argent-qa-e2e/SKILL.md" ]]'
+
   export HOME="$BASE/case-installed"
   mkdir -p "$HOME/.codex"
   "$REPO/scripts/install.sh" --skip-upstream >/dev/null 2>&1
@@ -378,7 +413,7 @@ if [[ -d "$HOME/.AGENTS" ]]; then
   "$REPO/scripts/prune-skills.sh" --manifest "$HOME/guard-manifest.json" >/dev/null 2>&1
   check "installed orchestrate-agents: kept behind ~/.codex/skills -> ~/.AGENTS/Skills and when listed as Orchestrate-Agents" 'has_skill orchestrate-agents'
 else
-  echo "skip: 5 letter-case checks need a case-insensitive disk"
+  echo "skip: 7 letter-case checks need a case-insensitive disk"
 fi
 
 # prune.log must be a file of its own, so no log line lands outside HOME.
@@ -400,6 +435,10 @@ mv "$HOME/.agents" "$BASE/outside-agents" && ln -s "$BASE/outside-agents" "$HOME
 cp "$BASE/outside-agents/.skill-lock.json" "$BASE/outside-lock.before"
 "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
 check "~/.agents outside HOME: the ~/.claude copy moves, the folder and lock outside stay as they were" '[[ ! -e "$HOME/.claude/skills/argent-qa-e2e" && -f "$BASE/outside-agents/skills/argent-qa-e2e/SKILL.md" ]] && cmp -s "$BASE/outside-agents/.skill-lock.json" "$BASE/outside-lock.before"'
+
+seed .claude/skills/argent-qa-e2e && rm -r "$BASE/outside-agents/skills/argent-qa-e2e"
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>"$HOME/prune.err"
+check "~/.agents outside HOME with no retired folder left to hold the lock: the lock still stays as it was and is reported" '[[ ! -e "$HOME/.claude/skills/argent-qa-e2e" ]] && cmp -s "$BASE/outside-agents/.skill-lock.json" "$BASE/outside-lock.before" && grep -qF "resolves outside HOME, lock left as is" "$HOME/prune.err"'
 
 export HOME="$BASE/prune-alias"
 mkdir -p "$HOME/.codex"
