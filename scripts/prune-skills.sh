@@ -25,7 +25,9 @@ every skill in requires, and its lock entries go only once every root does.
 
 Only real folders move. Every symlink in an entry's roots is left as it is and
 reported on stderr, also when it has a listed name. A folder that one of those
-symlinks leads to or through stays too, so the symlink keeps working.
+symlinks leads to or through stays too, so the symlink keeps working. That
+includes a path through other symlinks, wherever they are stored. If a symlink
+can't be traced (a loop, or more than 40 hops), all the entry's folders stay.
 
 Skipped: a name this akit checkout still installs into a root that resolves
 to ~/.claude/skills or ~/.agents/skills (so a ~/.codex/skills symlink to
@@ -67,7 +69,7 @@ done
 
 command -v python3 >/dev/null || { echo "error: python3 not found" >&2; exit 2; }
 exec python3 - "$MANIFEST" "$ROOT" "$PENDING" "$READY" <<'PY'
-import datetime, json, os, shutil, stat, sys
+import datetime, errno, json, os, shutil, stat, sys
 
 def fail(kind, err, tb):
     sys.stdout.flush()
@@ -82,12 +84,10 @@ real_home = os.path.realpath(home)
 manifest = json.load(open(manifest_path))
 PROTECTED = {"synced", ".system"}
 AKIT_ROOTS = ("~/.claude/skills", "~/.agents/skills")
+MAX_HOPS = 40  # Linux gives up after 40 symlinks, macOS after 32.
 
 def expand(p):
     return os.path.join(home, p[2:]) if p.startswith("~/") else p
-
-def inside(path, base):
-    return path == base or path.startswith(base.rstrip(os.sep) + os.sep)
 
 def protected(real):
     # casefold, because a case-insensitive disk opens .SYSTEM as .system.
@@ -102,6 +102,37 @@ def ids_along(path):
     parts = path.split(os.sep)
     steps = (os.sep.join(parts[:i]) for i in range(2, len(parts) + 1))
     return {file_id(p) for p in steps if os.path.exists(p)}
+
+def in_home(real):
+    return file_id(home) in ids_along(real)
+
+def trace(path):
+    """Ids of everything the OS goes through to open an absolute path, one component and one symlink at a time.
+    Stops where the path dangles. Raises OSError if it can't be followed."""
+    ids, at, hops, parts = set(), os.sep, 0, path.split(os.sep)[::-1]
+    while parts:
+        part = parts.pop()
+        if part in ("", "."):
+            continue
+        if part == "..":
+            at = os.path.dirname(at)
+            continue
+        step = os.path.join(at, part)
+        try:
+            st = os.lstat(step)
+        except (FileNotFoundError, NotADirectoryError):
+            break
+        if stat.S_ISLNK(st.st_mode):
+            hops += 1
+            if hops > MAX_HOPS:
+                raise OSError(errno.ELOOP, os.strerror(errno.ELOOP), path)
+            target = os.readlink(step)
+            at = os.sep if os.path.isabs(target) else at
+            parts += target.split(os.sep)[::-1]
+        else:
+            ids.add((st.st_dev, st.st_ino))
+            at = step
+    return ids
 
 def skip(message):
     print(f"skip: {message}", file=sys.stderr)
@@ -138,15 +169,18 @@ for entry in manifest.get("prune", []):
     roots = [expand(r) for r in entry["roots"]]
     lacking = {r: [os.path.join(r, n) for n in entry.get("requires", []) if not os.path.isfile(os.path.join(r, n, "SKILL.md"))] for r in roots}
 
-    led_to = {}  # id -> a symlink in the roots that leads to or through it
+    led_to, untraced = {}, None  # id -> a symlink in the roots that leads to or through it
     for link in [os.path.join(r, n) for r in roots if os.path.isdir(r) for n in sorted(os.listdir(r))]:
         if not os.path.islink(link):
             continue
         if link not in reported:
             reported.add(link)
             skip(f"{link} is a symlink to {os.readlink(link)}, left in place")
-        for i in ids_along(os.path.join(os.path.dirname(link), os.readlink(link))) | ids_along(os.path.realpath(link)):
-            led_to.setdefault(i, link)
+        try:
+            for i in trace(link):
+                led_to.setdefault(i, link)
+        except OSError as err:
+            untraced = f"{link} can't be traced: {err.strerror}"
 
     left, kept = False, set()
     for r in roots:
@@ -160,7 +194,7 @@ for entry in manifest.get("prune", []):
                 continue
             seen.add(file_id(src))
             foreign = set(lock_sources(lock, name).values()) - {None, want} if want else set()
-            if file_id(home) not in ids_along(real_src) or protected(real_src):
+            if not in_home(real_src) or protected(real_src):
                 skip(f"{src} resolves to {real_src}, outside HOME or protected")
             elif name.casefold() in installed and install_root_ids & ids_along(real_root):
                 skip(f"{src} is still installed by akit")
@@ -170,6 +204,8 @@ for entry in manifest.get("prune", []):
                 skip(f"{src} is not a folder")
             elif file_id(src) in led_to:
                 skip(f"{src} stays, because the symlink {led_to[file_id(src)]} leads to it")
+            elif untraced:
+                skip(f"{src} stays, because the symlink {untraced}")
             else:
                 if not lacking[r]:
                     moves.append((entry["id"], src))
@@ -182,7 +218,7 @@ for entry in manifest.get("prune", []):
         missing += [p for r in roots for p in lacking[r]]
 
 lock_keys = keys_to_drop(lock)
-if lock_keys and not inside(os.path.realpath(os.path.dirname(lock_path)), real_home):
+if lock_keys and not in_home(os.path.realpath(os.path.dirname(lock_path))):
     skip(f"{lock_path} resolves outside HOME, lock left as is")
     lock_drops, lock_keys = [], []
 if ready_only or not pending:
@@ -198,7 +234,7 @@ def backup_dir(src):
 
 def backup_problem(d):
     real = os.path.realpath(d)
-    if not inside(real, real_home):
+    if not in_home(real):
         return f"resolves to {real}, outside HOME"
     while not os.path.lexists(real):
         real = os.path.dirname(real)
