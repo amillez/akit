@@ -215,4 +215,4 @@ To close a session on the M4, run the [Close a session](#close-a-session) `orca`
 
 The 2026-11-02 M4 smoke tests ran `orca` locally on the M4, not through `--environment m4`. From `agent-m1` on the same day, `orca worktree create --environment m4`, `orca repo list --environment m4`, and `orca terminal list --environment m4` worked. `orca agent launch --environment m4 --agent grok` failed with `{"code":"agent_launch_replay_unsupported"}`. `agent-m1` ran Orca CLI 1.4.237 and the M4 ran Orca 1.4.246, so version skew is the likely cause, but nobody has confirmed it. The M4's Orca has no akit repo.
 
-The other `--environment m4` commands in this section match `orca <command> --help` for Orca 1.4.237. No recorded run covers them against the M4. The Claude Code terminal launch above ran on `agent-m1`, without `--environment`, on 2026-10-24.
+The other `--environment m4` commands in this section match `orca <command> --help` for Orca 1.4.237. No recorded run covers them against the M4. The Claude Code terminal launch above ran on `agent-m1`, without `--environment`, on 2026-10-24, using Opus 5.5 (`claude-opus-5-5`) at high.
