@@ -12,7 +12,7 @@ Pick the host first per [Pick a host](#pick-a-host). Orca holds one project per 
 W=$(orca worktree create --repo name:<repo> --name <slug> --no-parent --json | jq -r .result.worktree.path)
 git -C "$W" branch -m agent/<bot>/<slug>
 orca agent launch --agent claude --worktree path:$W \
-  --model claude-opus-5-5 --effort high --surface terminal \
+  --model claude-opus-5-6 --effort high --surface terminal \
   --prompt "Use amillez-mode first. <brief>" --json
 ```
 
@@ -115,7 +115,7 @@ orca terminal read --terminal "$h" --screen --json
 orca terminal close --terminal "$h" --tab --json
 ```
 
-For Codex-authored work, swap in `--agent claude --model claude-opus-5-5 --effort high`.
+For Codex-authored work, swap in `--agent claude --model claude-opus-5-6 --effort high`.
 
 - Permissions bypass on `agent-m1`, and on the M4 for Orca-launched bot sessions only. On `agent-m1`, Orca's per-agent default arguments start Claude Code with `--dangerously-skip-permissions` and Codex with `--dangerously-bypass-approvals-and-sandbox`. Orca starts the Grok CLI with `--permission-mode bypassPermissions` on both hosts. On the M4, a Claude Code or Codex bot session passes the flag per launch, per [Run on the M4](#run-on-the-m4). A Grok session on the M4 passes the flag only when it starts through `orca terminal create --command grok`. The tabs run without a sandbox. `orca agent launch` has no flag for `--sandbox read-only` or `--permission-mode plan`, so the brief states that the role is read-only.
 - `tui-idle` can fire before the agent starts on the prompt. Read the screen after each wait, and wait again until the reply is there.
@@ -198,7 +198,7 @@ The Grok CLI differs. Orca adds `--permission-mode bypassPermissions` for `--age
 
 ```bash
 h=$(orca terminal create --environment m4 --worktree path:$W --title agent \
-  --command "claude --dangerously-skip-permissions --model claude-opus-5-5 --effort high" --json | jq -r .result.terminal.handle)
+  --command "claude --dangerously-skip-permissions --model claude-opus-5-6 --effort high" --json | jq -r .result.terminal.handle)
 orca terminal wait --environment m4 --terminal "$h" --for tui-idle --timeout-ms 60000 --json
 orca terminal read --environment m4 --terminal "$h" --screen --json
 orca terminal send --environment m4 --terminal "$h" --text "Use amillez-mode first. <brief>" --enter --json
