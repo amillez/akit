@@ -21,9 +21,9 @@ The one PR in step 5 is the only thing this skill publishes. Never post or file 
 
 | Role | Lane | `orca agent launch` flags |
 | --- | --- | --- |
-| Judgment and Divergent reviewers | Opus 5.5, High. Claude Code usage above 70% → Grok 4.7, xHigh on the Grok CLI, read-only. | `--agent claude --model claude-opus-5-5 --effort high`, or `--agent grok`, with xhigh set in `~/.grok/config.toml` |
+| Judgment and Divergent reviewers | Opus 5.6, High. Claude Code usage above 70% → Grok 4.7, xHigh on the Grok CLI, read-only. | `--agent claude --model claude-opus-5-6 --effort high`, or `--agent grok`, with xhigh set in `~/.grok/config.toml` |
 | Tooling reviewer | GPT 6.2 Sol, xHigh, always, so the panel spans two model families. | `--agent codex --model gpt-6.2-sol --effort xhigh` |
-| Synthesizer | Opus 5.5, xHigh. Usage does not move it. If Claude Code is exhausted, say so and use Grok 4.7, xHigh on the Grok CLI. | `--agent claude --model claude-opus-5-5 --effort xhigh` |
+| Synthesizer | Opus 5.6, xHigh. Usage does not move it. If Claude Code is exhausted, say so and use Grok 4.7, xHigh on the Grok CLI. | `--agent claude --model claude-opus-5-6 --effort xhigh` |
 
 Check Claude Code usage with `/usage` or `/status` before the launch. The lanes follow the [agent use policy](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#agent-chooser-examples). When the policy changes a lane, the policy wins over this table. Never GPT 5.6 or Opus 5.
 
@@ -62,9 +62,9 @@ launch() {
 You are read-only. Do not edit, commit, or push anything. Write your full output to $out/$lens.out and nothing else." \
     | jq -r .result.outcome.handle > "$out/$lens.handle"
 }
-launch judgment --agent claude --model claude-opus-5-5 --effort high
+launch judgment --agent claude --model claude-opus-5-6 --effort high
 launch tooling --agent codex --model gpt-6.2-sol --effort xhigh
-launch divergent --agent claude --model claude-opus-5-5 --effort high
+launch divergent --agent claude --model claude-opus-5-6 --effort high
 for lens in judgment tooling divergent; do
   h=$(cat "$out/$lens.handle")
   until [[ -s "$out/$lens.out" ]]; do sleep 10; done
@@ -75,7 +75,7 @@ done
 
 ## 3. Synthesize
 
-Launch one fresh Orca tab on the synthesizer lane the same way (`launch synthesizer --agent claude --model claude-opus-5-5 --effort xhigh`), with `$out/synthesizer.md` holding [references/synthesizer.md](references/synthesizer.md) verbatim and each reviewer's full output inlined where marked. Wait for `$out/synthesizer.out`, then close the tab. It returns an Accepted, Rejected, and Backlog list.
+Launch one fresh Orca tab on the synthesizer lane the same way (`launch synthesizer --agent claude --model claude-opus-5-6 --effort xhigh`), with `$out/synthesizer.md` holding [references/synthesizer.md](references/synthesizer.md) verbatim and each reviewer's full output inlined where marked. Wait for `$out/synthesizer.out`, then close the tab. It returns an Accepted, Rejected, and Backlog list.
 
 ## 4. Structural enforcement check
 
