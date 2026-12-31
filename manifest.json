@@ -15,7 +15,7 @@
       "id": "argent",
       "group": "mobile",
       "package": "software-mansion/argent/packages/skills/skills",
-      "ref": "v0.39.0",
+      "ref": "v0.40.0",
       "skills": [
         "*"
       ],
@@ -340,7 +340,7 @@
         "~/.agents/skills"
       ],
       "lockSource": "software-mansion/argent",
-      "reason": "Argent v0.38.0 consolidated its 19 skills into 6 (software-mansion/argent#2332), and v0.39.0 ships the same 6. npx skills add at v0.39.0 installs the 6 but leaves these 16 retired copies next to them. requires keeps them until the replacements are installed, since --skip-upstream and --groups core skip the Argent install."
+      "reason": "Argent v0.38.0 consolidated its 19 skills into 6 (software-mansion/argent#2332), and v0.40.0 ships the same 6. npx skills add at v0.40.0 installs the 6 but leaves these 16 retired copies next to them. requires keeps them until the replacements are installed, since --skip-upstream and --groups core skip the Argent install."
     }
   ]
 }
