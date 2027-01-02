@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 # Reflect
 
-Mine a finished Claude Code or Codex session for durable learnings, route each to a concrete edit on an existing skill or ai-eng-practices doc, and hand the result to Agustín as one small PR or as input to the weekly ai-eng-practices garden. Use when Agustín says "reflect", "reflect on this session", or "reflect on session <id>". Skip when the session was trivial, off-topic, or already covered by a skill the agent followed correctly. One-offs are not learnings.
+Mine a finished Claude Code or Codex session for durable learnings, route each to a concrete edit on an existing skill or ai-eng-practices doc, and hand the result to the repo owner as one small PR or as input to the weekly ai-eng-practices garden. Use when the user says "reflect", "reflect on this session", or "reflect on session <id>". Skip when the session was trivial, off-topic, or already covered by a skill the agent followed correctly. One-offs are not learnings.
 
 Never edit skills in place. Installed copies under `~/.claude/skills/` and `~/.agents/skills/` are overwritten by the next install and never reviewed. Every edit lands in a worktree of `amillez/akit` or `amillez/ai-eng-practices`.
 
@@ -83,7 +83,7 @@ Sanity-check the Accepted list. Move any item a lint rule, script, metadata flag
 
 ## 5. Route the output
 
-Default is one small PR. When Agustín says the garden, or the Accepted list is thin enough that a PR would be noise, use the garden instead. Rows about lanes, host, merge, proof bar, or team practice belong to the `amillez/ai-eng-practices` doc that owns them, not to a skill.
+Default is one small PR. When the user says the garden, or the Accepted list is thin enough that a PR would be noise, use the garden instead. Rows about lanes, host, merge, proof bar, or team practice belong to the `amillez/ai-eng-practices` doc that owns them, not to a skill.
 
 **One small PR.** Apply the Accepted rows in one fresh worktree and branch of the repo that holds most of them, off its current `main`. Map installed paths the reviewers cite back to their source (`skills/<name>/` in `amillez/akit`) before editing. The PR may touch several skills, and it carries only this run's Accepted rows. Rows for the other repo go into the PR body as a garden hand-off.
 
@@ -92,7 +92,7 @@ Default is one small PR. When Agustín says the garden, or the Accepted list is 
 - `tune description: <skill path>` → rewrite the description so it front-loads the missed trigger, then check the frontmatter.
 - `new skill: <kebab-name>` → do not create it in this PR. List it under Backlog.
 
-Run the repo's own checks (in `amillez/akit`, `./scripts/check-links.sh` and `./scripts/test-install.sh`), commit, push the branch, and open the PR with `gh pr create`. The PR body holds the synthesizer's full output, and Agustín reviews it row by row. [Authoring a skill](../amillez-mode/playbooks/authoring-a-skill.md) and [Opening a PR](../amillez-mode/playbooks/opening-a-pr.md) hold the full loops.
+Run the repo's own checks (in `amillez/akit`, `./scripts/check-links.sh` and `./scripts/test-install.sh`), commit, push the branch, and open the PR with `gh pr create`. The PR body holds the synthesizer's full output, and the repo owner reviews it row by row. [Authoring a skill](../amillez-mode/playbooks/authoring-a-skill.md) and [Opening a PR](../amillez-mode/playbooks/opening-a-pr.md) hold the full loops.
 
 **Weekly garden.** Open no PR. Put the synthesizer's full output in your reply under the heading "For the weekly ai-eng-practices garden", with each row's routing and evidence, and stop. The garden run turns it into edits.
 
