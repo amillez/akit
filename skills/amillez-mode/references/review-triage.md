@@ -1,6 +1,6 @@
 # Review triage
 
-Use this reference when the [Babysit](../playbooks/babysit.md) playbook, or any pass sent back with review comments, handles comments from automated reviewers (review bots, agentic security review, lint bots). It does not apply to the repo owner's comments. Those are always applied as they appear. The goal is not to ignore automated review by default. The goal is to stop treating every automated comment as a required code change.
+Use this reference when the [Babysit](../playbooks/babysit.md) playbook, or any pass sent back with review comments, handles comments from automated reviewers (review bots, agentic security review, lint bots). It does not apply to comments from people with merge rights on the repo, per **Merge rights** in [`SKILL.md`](../SKILL.md#autonomy). Those are always applied as they appear. The goal is not to ignore automated review by default. The goal is to stop treating every automated comment as a required code change.
 
 ## Decision rubric
 
@@ -8,7 +8,7 @@ Classify each automated review thread before acting. When a finding claims break
 
 - `fix`: The comment identifies a plausible correctness, security, privacy, data loss, auth, billing, migration, idempotency, race, or shipped-behavior issue. Fix it in the lowest owning PR, then reply with the commit SHA and resolve the thread.
 - `dismiss`: The comment matches a documented low-risk noisy pattern, and the current code/context proves the concern does not need a code change. Reply with a short reason and resolve the thread.
-- `ask`: The comment is novel, high-severity, security/privacy/data-related, or ambiguous. Report it for the repo owner instead of guessing.
+- `ask`: The comment is novel, high-severity, security/privacy/data-related, or ambiguous. Report it for a person with merge rights on the repo instead of guessing.
 
 When in doubt, ask. Skipping a noisy code-quality comment is cheap; skipping a real data or security bug is not.
 

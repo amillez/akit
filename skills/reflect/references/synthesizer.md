@@ -44,7 +44,7 @@ Output exactly the format below. No preamble, no narration. One sentence per cel
 | <skill existed but didn't trigger> | <tune the skill's description so it fires next time> | <tune description: <skill path>> |
 | <new pattern, no existing skill is a real home> | <propose a new skill> | <new skill: <kebab-name>> |
 
-One row per finding. The repo owner approves row by row in PR review.
+One row per finding. A person with merge rights on the repo approves row by row in PR review.
 
 ## Rejected
 
