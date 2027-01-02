@@ -85,8 +85,8 @@ the HTTP/WebSocket contract.
   `native ensure`, run the disk check from
   [Pick a host](../amillez-mode/references/orca-launch.md#pick-a-host). If the host is under its
   floor, run the worktree cleanup and check again. If it is still under, don't start that leg. Mark
-  it unproven, report the JSON line to the dispatcher, and carry on with the rest of the
-  session. Policy source is [agent-use-policy §12](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#12-orca-hosts-and-resource-limits).
+  it unproven, report the JSON line so the dispatcher alerts whoever maintains the health check, and
+  carry on with the rest of the session. Policy source is [agent-use-policy §12](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#12-orca-hosts-and-resource-limits).
 - **Slim on every host.** `agent-m1` and the M4 both run slim devices, per the slim-by-default rule
   above. Measured on 2026-10-25, an iOS simulator takes 4.0 to 4.4 GB of host memory stock and 1.0 to
   1.1 GB slim. An Android cold boot takes 4.2 GB stock and 3.2 to 3.7 GB slim. Android slim helps only

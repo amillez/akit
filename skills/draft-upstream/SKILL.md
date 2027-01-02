@@ -56,7 +56,7 @@ Use a public repro repo when a snippet cannot show the problem, such as a UI bug
 - `with-fix` branches from `main` and adds only the fix. Its README gives the expected result.
 - Commit each screenshot under `screenshots/` on the branch it shows. Link it from the draft as `https://github.com/amillez/<repo>-<slug>-repro/blob/<branch>/screenshots/<file>?raw=true`.
 
-Before the first push, run the scrub checklist on every file, commit message, and author line on both branches. Open each screenshot and check its status bar, window title, device name, and notifications. Then grep the full history, author lines and commit messages included, for the private names you know and for every email address. The user fills in the four placeholders in the pattern with their own names, separated by `|` when there are several. Ask for any name you don't know. A placeholder left as is matches nothing, so the grep would miss that name:
+Before the first push, run the scrub checklist on every file, commit message, and author line on both branches. Open each screenshot and check its status bar, window title, device name, and notifications. Then grep the full history, author lines and commit messages included, for the private names you know and for every email address. The user fills in the four placeholders in the pattern with their own names, separated by `|` when there are several. Include every host the repro ran on. Put a backslash before each regex character in a name, such as `+` or `.`. Ask for any name you don't know. A placeholder left as is matches nothing, so the grep would miss that name:
 
 ```bash
 git log --all --format='%an %ae%n%B' -p | grep -inE '<your-host>|<your-private-repo>|<your-org>|<bot-name>|disk[0-9]|token|secret|@[a-z0-9.-]+\.[a-z]{2,}'
