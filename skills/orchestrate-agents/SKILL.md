@@ -62,7 +62,7 @@ CONTEXT      pointers to files and PRs; upstream reports pasted in full when thi
              depends on them, because workers cannot see siblings. Link each review
              comment by id or quote it verbatim. Label any interpretation and any claim
              about the current tree as unverified for the worker to check during recon.
-             The reviewer's text wins over the brief. For a symptom reported before,
+             The text of a reviewer with merge rights on the repo wins over the brief. For a symptom reported before,
              list each prior attempt with its premise and outcome and tell the worker
              to apply Attack the Premise before writing another fix. Label a prior
              worker's follow-ups as suggestions or observations, never requirements.
@@ -86,7 +86,7 @@ REPORT       status, branch, head SHA, PR link, verdict, what you actually ran, 
 STANDING     <the run's standing orders, pasted verbatim>
 ```
 
-Standing orders are numbered lines, one constraint each (lanes, stack shape, verification bar, forbidden paths, escalation policy). Paste them verbatim into every spawn and every resume, since directives decay across resumes. When you catch yourself restating an instruction, append it to the standing orders before you act. An order taken from memory or from one incident names the case it came from. Check it against what the run already did before you add it. It never overrides a brief, or an explicit call from the user or from anyone whose approval the work needs, so never write "even when a brief says otherwise".
+Standing orders are numbered lines, one constraint each (lanes, stack shape, verification bar, forbidden paths, escalation policy). Paste them verbatim into every spawn and every resume, since directives decay across resumes. When you catch yourself restating an instruction, append it to the standing orders before you act. An order taken from memory or from one incident names the case it came from. Check it against what the run already did before you add it. It never overrides a brief, or an explicit call from a person who has the authority to make that call, so never write "even when a brief says otherwise".
 
 Size the brief to the task. A one-command task gets the template collapsed to a paragraph that still names amillez-mode, the goal, the scope, the verify command, and the report shape. A dependency is a context relay, not just ordering. Undeclared upstream context makes the worker guess. Missing fields are a refuse-to-spawn condition. Never resume-chain a brief. Respawn fresh with consolidated scope.
 
