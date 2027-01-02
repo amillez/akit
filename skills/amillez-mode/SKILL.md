@@ -85,7 +85,7 @@ Read the leaf file in full for any principle you apply. Each entry names when it
 
 **Always pause** and report instead of acting:
 
-- Merging any PR, or arming auto-merge. Only the repo owner's explicit say-so merges. Agents never merge. In an org's repo, the repo owner is the person who approves merges there. If you don't know who that is, pause and ask.
+- Merging any PR, or arming auto-merge. Only the repo owner's explicit say-so merges. Agents never merge. In an org's repo, the repo owner is the person its agent instructions name as the repo owner. If they name no one, pause and ask.
 - Force-push to a shared branch, deploys, data deletion, deleting anything outside your worktree.
 - Messages to people, chat posts, and ticket updates. Report what you would send instead.
 - Anything that needs a Cursor path (Cursor cloud agents, My Machines, Cursor plugin, `.cursor/`).
