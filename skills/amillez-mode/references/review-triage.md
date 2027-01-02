@@ -58,11 +58,11 @@ Use `candidate` for one or two examples. Use `recurring` after multiple real dis
 - Do not skip when: The invariant is assumed but not enforced, depends on timing, or crosses async/state boundaries where values can diverge.
 - Example signal: Comments about missing max-height on an inner popover when the shared popover enforces viewport bounds, or nullable values where the local checked value and passed value share the same source.
 
-### Owner-declared follow-up or deferred cleanup
+### Declared follow-up or deferred cleanup
 
 - Confidence: candidate
-- Skip when: The PR owner explicitly says the issue is a known follow-up, the behavior is not made worse by the current PR, and the comment is not about a high-risk area.
-- Do not skip when: The agent is acting without owner input, the issue is medium/high severity product behavior, or deferring would merge a new regression.
+- Skip when: A person with merge rights on the repo explicitly says the issue is a known follow-up, the behavior is not made worse by the current PR, and the comment is not about a high-risk area.
+- Do not skip when: The agent is acting without that person's input, the issue is medium/high severity product behavior, or deferring would merge a new regression.
 - Example signal: "I'll worry about that later" or "we'll delete this eventually".
 
 ### Self-withdrawn or explicit false-positive rule comments
@@ -81,7 +81,7 @@ Do not auto-skip these categories, even if a previous PR dismissed something sim
 - Migration, schema, idempotency, concurrency, and cross-system behavior findings.
 - Comments where the suggested fix is small and clearly reduces risk without changing product intent.
 
-Historical data showed humans sometimes dismiss security/data-flow comments. Treat those as owner judgment calls, not team-wide skip rules.
+Historical data showed humans sometimes dismiss security/data-flow comments. Each of those is a judgment call for a person with merge rights on the repo, not a team-wide skip rule.
 
 ## Candidate learnings from recent babysits
 

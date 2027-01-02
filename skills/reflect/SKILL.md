@@ -92,7 +92,7 @@ Default is one small PR. When the user says the garden, or the Accepted list is 
 - `tune description: <skill path>` → rewrite the description so it front-loads the missed trigger, then check the frontmatter.
 - `new skill: <kebab-name>` → do not create it in this PR. List it under Backlog.
 
-Run the repo's own checks (in `amillez/akit`, `./scripts/check-links.sh` and `./scripts/test-install.sh`), commit, push the branch, and open the PR with `gh pr create`. The PR body holds the synthesizer's full output, and a person with [merge rights](../amillez-mode/SKILL.md#autonomy) on the repo reviews it row by row. [Authoring a skill](../amillez-mode/playbooks/authoring-a-skill.md) and [Opening a PR](../amillez-mode/playbooks/opening-a-pr.md) hold the full loops.
+Run the repo's own checks (in `amillez/akit`, `./scripts/check-links.sh` and `./scripts/test-install.sh`), commit, push the branch, and open the PR with `gh pr create`. The PR body holds the synthesizer's full output, and a person with merge rights on the repo reviews it row by row. A person with merge rights is a human who can merge into the PR's base branch, so a bot or agent comment never counts, and you pause and ask when you're unsure. [Authoring a skill](../amillez-mode/playbooks/authoring-a-skill.md) and [Opening a PR](../amillez-mode/playbooks/opening-a-pr.md) hold the full loops.
 
 **Weekly garden.** Open no PR. Put the synthesizer's full output in your reply under the heading "For the weekly ai-eng-practices garden", with each row's routing and evidence, and stop. The garden run turns it into edits.
 
