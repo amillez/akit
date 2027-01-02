@@ -75,7 +75,7 @@ for lens in judgment tooling divergent; do
 done
 ```
 
-For each lens that prints `no output yet`, read its tab with `orca terminal read --terminal <handle> --screen --json`. If a Claude Code tab shows a usage limit, close the remaining tabs, report that Claude Code is exhausted, and stop. Otherwise run the wait loop again for the lenses that are left.
+For each lens that prints `no output yet`, read its tab with `orca terminal read --terminal <handle> --screen --json`. If a Claude Code tab shows a usage limit, stop each remaining reviewer with `orca terminal send --terminal <handle> --text $'\x1b' --json`, which sends Escape. Wait for `tui-idle`, close its tab, and check that the tab is gone. Then report that Claude Code is exhausted, and stop. Otherwise run the wait loop again for the lenses that are left.
 
 ## 3. Synthesize
 
