@@ -21,11 +21,11 @@ The one PR in step 5 is the only thing this skill publishes. Never post or file 
 
 | Role | Lane | `orca agent launch` flags |
 | --- | --- | --- |
-| Judgment and Divergent reviewers | Opus 5.6, High. Claude Code usage above 70% → Grok 4.7, xHigh on the Grok CLI, read-only. | `--agent claude --model claude-opus-5-6 --effort high`, or `--agent grok`, with xhigh set in `~/.grok/config.toml` |
+| Judgment and Divergent reviewers | Opus 5.6, High, read-only. | `--agent claude --model claude-opus-5-6 --effort high` |
 | Tooling reviewer | GPT 6.2 Sol, xHigh, always, so the panel spans two model families. | `--agent codex --model gpt-6.2-sol --effort xhigh` |
-| Synthesizer | Opus 5.6, xHigh. Usage does not move it. If Claude Code is exhausted, say so and use Grok 4.7, xHigh on the Grok CLI. | `--agent claude --model claude-opus-5-6 --effort xhigh` |
+| Synthesizer | Opus 5.6, xHigh | `--agent claude --model claude-opus-5-6 --effort xhigh` |
 
-Check Claude Code usage with `/usage` or `/status` before the launch. The lanes follow the [agent use policy](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#agent-chooser-examples). When the policy changes a lane, the policy wins over this table. Never GPT 5.6 or Opus 5.
+The lanes follow the [agent use policy](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#agent-chooser-examples). When the policy changes a lane, the policy wins over this table. Never GPT 5.6 or Opus 5. If Claude Code is exhausted, say so and stop.
 
 Reviewers and the synthesizer need MCP access for context the log references (issues, PRs, chat threads, error traces). Launch each one as a tab in your Orca worktree per [Orca launches](../amillez-mode/references/orca-launch.md), which runs the CLI under your user config.
 
@@ -50,7 +50,7 @@ Each reviewer is a fresh Orca tab on its lane with its own lens. Pass each templ
 | Tooling | [references/tooling-reviewer.md](references/tooling-reviewer.md) |
 | Divergent | [references/divergent-reviewer.md](references/divergent-reviewer.md) |
 
-Create a scratch dir outside any worktree and write the three filled templates to `$out/judgment.md`, `$out/tooling.md`, and `$out/divergent.md`. Then launch all three at once inside your own Orca worktree session with `--worktree path:<your worktree>`, never in a new child worktree. Each reviewer writes its output next to its brief. Wait for all three, then close their tabs, and check they are gone per [Orca launches](../amillez-mode/references/orca-launch.md#run-a-review-in-the-same-worktree). When usage moved the Judgment and Divergent lane, swap in `--agent grok`, with xhigh set in `~/.grok/config.toml`.
+Create a scratch dir outside any worktree and write the three filled templates to `$out/judgment.md`, `$out/tooling.md`, and `$out/divergent.md`. Then launch all three at once inside your own Orca worktree session with `--worktree path:<your worktree>`, never in a new child worktree. Each reviewer writes its output next to its brief. Wait for all three, then close their tabs, and check they are gone per [Orca launches](../amillez-mode/references/orca-launch.md#run-a-review-in-the-same-worktree).
 
 ```bash
 out=$(mktemp -d)
@@ -65,17 +65,21 @@ You are read-only. Do not edit, commit, or push anything. Write your full output
 launch judgment --agent claude --model claude-opus-5-6 --effort high
 launch tooling --agent codex --model gpt-6.2-sol --effort xhigh
 launch divergent --agent claude --model claude-opus-5-6 --effort high
+end=$((SECONDS + 540))
 for lens in judgment tooling divergent; do
   h=$(cat "$out/$lens.handle")
-  until [[ -s "$out/$lens.out" ]]; do sleep 10; done
+  until [[ -s "$out/$lens.out" ]] || ((SECONDS >= end)); do sleep 10; done
+  [[ -s "$out/$lens.out" ]] || { echo "$lens: no output yet, tab $h"; continue; }
   orca terminal wait --terminal "$h" --for tui-idle --timeout-ms 590000 --json > /dev/null
   orca terminal close --terminal "$h" --tab --json > /dev/null
 done
 ```
 
+For each lens that prints `no output yet`, read its tab with `orca terminal read --terminal <handle> --screen --json`. If a Claude Code tab shows a usage limit, stop each remaining reviewer with `orca terminal send --terminal <handle> --text $'\x1b' --json`, which sends Escape. Wait for `tui-idle`, close its tab, and check that the tab is gone. Then report that Claude Code is exhausted, and stop. Otherwise run the wait loop again for the lenses that are left.
+
 ## 3. Synthesize
 
-Launch one fresh Orca tab on the synthesizer lane the same way (`launch synthesizer --agent claude --model claude-opus-5-6 --effort xhigh`), with `$out/synthesizer.md` holding [references/synthesizer.md](references/synthesizer.md) verbatim and each reviewer's full output inlined where marked. Wait for `$out/synthesizer.out`, then close the tab. It returns an Accepted, Rejected, and Backlog list.
+Launch one fresh Orca tab on the synthesizer lane the same way (`launch synthesizer --agent claude --model claude-opus-5-6 --effort xhigh`), with `$out/synthesizer.md` holding [references/synthesizer.md](references/synthesizer.md) verbatim and each reviewer's full output inlined where marked. Wait for `$out/synthesizer.out` with the same loop and the same usage-limit check, then close the tab. It returns an Accepted, Rejected, and Backlog list.
 
 ## 4. Structural enforcement check
 
