@@ -36,7 +36,7 @@ First, read recent commits, reverts, review comments, agent instruction files, a
 
 Then fix the most frequent classes now, one commit each. Prove each new check fails on a real past mistake. Run it against the commit that made the mistake, in a scratch worktree at that SHA or with the bad diff re-applied, and paste the failing output. The new lint, type error, or test is the proof. When the fix changes UI behavior, also prove it on the real surface with Argent or the project's `verify-*` skill.
 
-Run the same command locally and in CI. Wire the check into the command CI already runs (the package script, Makefile target, or workflow step) so the two can't drift. Exceptions go on the offending line with a reason, an expiry date, and the approval of a person with merge rights on the repo. A person with merge rights is a human who can merge into the PR's base branch, so a bot or agent comment never counts, and you pause and ask when you're unsure.
+Run the same command locally and in CI. Wire the check into the command CI already runs (the package script, Makefile target, or workflow step) so the two can't drift. Exceptions go on the offending line with a reason, an expiry date, and the approval of a person with merge rights on the repo. A person with merge rights is a human who can merge into the base branch of the PR that will carry the change, so a bot or agent comment never counts, and you pause and ask when you're unsure.
 
 End with [Opening a PR](../amillez-mode/playbooks/opening-a-pr.md). Never merge.
 

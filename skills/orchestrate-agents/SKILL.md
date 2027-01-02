@@ -62,10 +62,11 @@ CONTEXT      pointers to files and PRs; upstream reports pasted in full when thi
              depends on them, because workers cannot see siblings. Link each review
              comment by id or quote it verbatim. Label any interpretation and any claim
              about the current tree as unverified for the worker to check during recon.
-             The text of a reviewer with merge rights on the repo wins over the brief. For a symptom reported before,
-             list each prior attempt with its premise and outcome and tell the worker
-             to apply Attack the Premise before writing another fix. Label a prior
-             worker's follow-ups as suggestions or observations, never requirements.
+             The text of a reviewer with merge rights for the PR this task changes wins
+             over the brief. For a symptom reported before, list each prior attempt with
+             its premise and outcome and tell the worker to apply Attack the Premise before
+             writing another fix. Label a prior worker's follow-ups as suggestions or
+             observations, never requirements.
              Before a brief widens a shared interface for one variant, decide it
              yourself or ask the user.
 ACCEPTANCE   checkable criteria, one per line. A review round's acceptance is "every
