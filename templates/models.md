@@ -19,7 +19,7 @@ Session defaults for **bots and orchestrators**. Every session, review included,
 - Leave **Fast** off unless the human explicitly asks.
 - The coding agent is **Claude Code**. **Codex** runs review only, with one exception. Codex may write raster image edits, such as icons or screenshots, that need its image tooling. Scripted edits with ImageMagick or Python stay in the general-code lane (Opus 5.6 High). Source is the [Codex raster image exception](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#codex-raster-image-exception).
 - Never use GPT 5.6 or Opus 5.
-- Never start a session with a direct `claude`, `claude -p`, or `codex exec` call. Orca runs each CLI in a tab that Agustín and every bot can reach.
+- Never start a session with a direct `claude`, `claude -p`, or `codex exec` call. Orca runs each CLI in a tab that the user and every bot can reach.
 - Permissions bypass on `agent-m1`, and on the M4 for Orca-launched bot sessions only, with the flag passed per launch per [Run on the M4](https://github.com/amillez/akit/blob/main/skills/amillez-mode/references/orca-launch.md#run-on-the-m4). Never change global settings on the M4.
 - Orca tabs run without a sandbox, so a read-only role, such as a reviewer, states read-only in its prompt.
 - On `agent-m1`, [amillez-mode](https://github.com/amillez/akit/blob/main/skills/amillez-mode/SKILL.md) and simfleet rules win over Argent's installer rules: respect simfleet device claims, run only the named `xcrun simctl` and `adb -s <serial>` operations, and keep Argent results out of project memory.

@@ -225,15 +225,16 @@ cat > "$HOME/.agents/.skill-lock.json" <<'JSON'
 {"version": 3, "skills": {"expo-ui": {"source": "expo/skills"}, "expo-native-ui": {"source": "expo/skills"}, "expo-dev-client": {"source": "expo/skills"}, "mine": {"source": "me/skills"}}}
 JSON
 BACKUP="$HOME/.agent-work-skill-prune-backup/$(date +%F)"
-check "prune: --pending lists the strays" '[[ "$("$REPO/scripts/prune-skills.sh" --pending | wc -l | tr -d " ")" == 9 ]]'
+check "prune: --pending lists the strays" '[[ "$("$REPO/scripts/prune-skills.sh" --pending 2>/dev/null | wc -l | tr -d " ")" == 8 ]]'
+check "prune: --pending reports a listed symlink" '"$REPO/scripts/prune-skills.sh" --pending 2>&1 >/dev/null | grep -qF "skip: $HOME/.claude/skills/expo-native-ui is a symlink to $HOME/elsewhere/expo-native-ui"'
 check "prune: --pending moves nothing" '[[ -d "$HOME/.claude/skills/expo-ui" && ! -e "$BASE/prune/.agent-work-skill-prune-backup" ]]'
 check "prune: ensure prints updated when a prune is pending" '[[ "$(ensure)" == "amillez plugin: updated" ]]'
-for p in .claude/skills/expo-ui .agents/skills/expo-ui .agents/skills/expo-native-ui .claude/skills/expo-native-ui .codex/skills/react-native-nitro-fetch .codex/skills/orchestrate-agents .codex/skills/api-design; do
+for p in .claude/skills/expo-ui .agents/skills/expo-ui .agents/skills/expo-native-ui .codex/skills/react-native-nitro-fetch .codex/skills/orchestrate-agents .codex/skills/api-design; do
   check "prune: $p moved out" '[[ ! -e "$HOME/$p" && ! -L "$HOME/$p" ]]'
   check "prune: $p in the dated backup" '[[ -e "$BACKUP/$p" || -L "$BACKUP/$p" ]]'
   check "prune: $p logged" 'grep -qF "$HOME/$p -> $BACKUP/$p" "$HOME/.agent-work-skill-prune-backup/prune.log"'
 done
-check "prune: symlinked stray moved as a link, target kept" '[[ -L "$BACKUP/.claude/skills/expo-native-ui" && -d "$HOME/elsewhere/expo-native-ui" ]]'
+check "prune: a listed symlink stays, and so does its folder" '[[ "$(readlink "$HOME/.claude/skills/expo-native-ui")" == "$HOME/elsewhere/expo-native-ui" && -d "$HOME/elsewhere/expo-native-ui" ]]'
 for p in .claude/skills/my-own-skill .codex/skills/my-codex-skill .codex/skills/.system/imagegen; do
   check "prune: unlisted $p left alone" '[[ -f "$HOME/$p/SKILL.md" ]]'
 done
@@ -243,10 +244,10 @@ check "prune: lock backed up first" 'grep -q expo-native-ui "$BACKUP/skill-lock.
 check "prune: ensure prints already present once pruned" '[[ "$(ensure)" == "amillez plugin: already present" ]]'
 lock_expo_ui() { python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["skills"]["expo-ui"]={"source":"expo/skills"}; json.dump(d,open(p,"w"))' "$HOME/.agents/.skill-lock.json"; }
 seed .claude/skills/expo-ui && echo run2 > "$HOME/.claude/skills/expo-ui/SKILL.md" && lock_expo_ui
-"$REPO/scripts/prune-skills.sh" >/dev/null
-ln -s "$HOME/gone" "$HOME/.claude/skills/expo-ui" && lock_expo_ui
-"$REPO/scripts/prune-skills.sh" >/dev/null
-check "prune: three prunes the same day keep every folder backup" '[[ "$(cat "$BACKUP/.claude/skills/expo-ui/SKILL.md")" == "---" && "$(cat "$BACKUP/.claude/skills/expo-ui-1/SKILL.md")" == run2 && -L "$BACKUP/.claude/skills/expo-ui-2" ]]'
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+seed .claude/skills/expo-ui && echo run3 > "$HOME/.claude/skills/expo-ui/SKILL.md" && lock_expo_ui
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+check "prune: three prunes the same day keep every folder backup" '[[ "$(cat "$BACKUP/.claude/skills/expo-ui/SKILL.md")" == "---" && "$(cat "$BACKUP/.claude/skills/expo-ui-1/SKILL.md")" == run2 && "$(cat "$BACKUP/.claude/skills/expo-ui-2/SKILL.md")" == run3 ]]'
 check "prune: three prunes the same day keep every lock backup" '[[ -f "$BACKUP/skill-lock.json" && -f "$BACKUP/skill-lock-1.json" && -f "$BACKUP/skill-lock-2.json" ]]'
 check "prune: lock rewrite leaves no temp file" '[[ -z "$(ls -A "$HOME/.agents" | grep prune)" ]]'
 
@@ -259,6 +260,15 @@ python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m["prune"]=[{"id":"
 seed .claude/skills/synced
 "$REPO/scripts/prune-skills.sh" --manifest "$HOME/protected-manifest.json" >/dev/null 2>&1
 check "prune: synced/ and .system/ never moved" '[[ -f "$HOME/.claude/skills/synced/SKILL.md" && -f "$HOME/.codex/skills/.system/imagegen/SKILL.md" ]]'
+HOME="$BASE/protected-case" bash -c '
+  mkdir -p "$HOME/.codex/skills/.SYSTEM/imagegen" "$HOME/.claude/skills/Synced"
+  echo --- > "$HOME/.codex/skills/.SYSTEM/imagegen/SKILL.md" && echo --- > "$HOME/.claude/skills/Synced/SKILL.md"'
+for listed in '".system"' '".SYSTEM", "Synced"'; do
+  python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m["prune"]=[{"id":"t","names":json.loads("["+sys.argv[3]+"]"),"roots":["~/.claude/skills","~/.codex/skills"]}]; json.dump(m,open(sys.argv[2],"w"))' "$REPO/manifest.json" "$HOME/protected-case-manifest.json" "$listed"
+  rc=0; HOME="$BASE/protected-case" "$REPO/scripts/prune-skills.sh" --manifest "$HOME/protected-case-manifest.json" --pending >/dev/null 2>&1 || rc=$?
+  HOME="$BASE/protected-case" "$REPO/scripts/prune-skills.sh" --manifest "$HOME/protected-case-manifest.json" >/dev/null 2>&1
+  check "prune: manifest lists $listed, .SYSTEM/ and Synced/ on disk are not pending and never moved" '[[ $rc == 1 && -f "$BASE/protected-case/.codex/skills/.SYSTEM/imagegen/SKILL.md" && -f "$BASE/protected-case/.claude/skills/Synced/SKILL.md" && ! -e "$BASE/protected-case/.agent-work-skill-prune-backup" ]]'
+done
 
 seed .claude/skills/expo-ui
 python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["skills"]["expo-ui"]={"source":"my/skills"}; json.dump(d,open(p,"w"))' "$HOME/.agents/.skill-lock.json"
@@ -275,6 +285,236 @@ check "prune: malformed lock moves nothing" '[[ -f "$HOME/.codex/skills/api-desi
 mkdir -p "$BASE/nopy" && ln -sf "$(command -v bash)" "$(command -v dirname)" "$BASE/nopy/"
 rc=0; PATH="$BASE/nopy" "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
 check "prune: missing python3 makes --pending exit 2" '[[ $rc == 2 ]]'
+
+export HOME="$BASE/prune-argent"
+mkdir -p "$HOME"
+"$REPO/scripts/update-install.sh" --skip-upstream >/dev/null 2>&1
+ARGENT_CURRENT=(argent-create-e2e argent-lens argent-metro-debugger argent-profiler argent-targets argent-ui-testing)
+ARGENT_RETIRED=(
+  argent-android-emulator-setup
+  argent-device-interact
+  argent-ios-device-interact
+  argent-ios-device-setup
+  argent-ios-simulator-setup
+  argent-macos-app-interact
+  argent-native-profiler
+  argent-qa-e2e
+  argent-react-native-app-workflow
+  argent-react-native-optimization
+  argent-react-native-profiler
+  argent-screen-recording
+  argent-screenshot-diff
+  argent-settings-permissions
+  argent-test-ui-flow
+  argent-tv-interact
+)
+seed_argent() {
+  local s
+  for s in "$@"; do seed ".claude/skills/$s"; seed ".agents/skills/$s"; done
+  python3 -c 'import json,sys; json.dump({"version": 3, "skills": {n: {"source": "software-mansion/argent"} for n in sys.argv[2:]}}, open(sys.argv[1], "w"))' "$HOME/.agents/.skill-lock.json" "$@"
+}
+seed_argent "${ARGENT_CURRENT[@]}" "${ARGENT_RETIRED[@]}"
+check "argent upgrade from v0.34.0: ensure prints updated" '[[ "$(ensure)" == "amillez plugin: updated" ]]'
+for s in "${ARGENT_RETIRED[@]}"; do
+  check "argent upgrade: retired $s gone from both roots" '[[ ! -e "$HOME/.claude/skills/$s" && ! -e "$HOME/.agents/skills/$s" ]]'
+done
+for s in "${ARGENT_CURRENT[@]}"; do
+  check "argent upgrade: current $s kept in both roots" 'has_skill "$s"'
+done
+check "argent upgrade: lock keeps the 6 current skills only" '[[ "$(python3 -c "import json,sys; print(\" \".join(sorted(json.load(open(sys.argv[1]))[\"skills\"])))" "$HOME/.agents/.skill-lock.json")" == "${ARGENT_CURRENT[*]}" ]]'
+check "argent upgrade: ensure prints already present once pruned" '[[ "$(ensure)" == "amillez plugin: already present" ]]'
+
+ARGENT_V034=(argent-create-e2e argent-lens argent-metro-debugger "${ARGENT_RETIRED[@]}")
+sorted() { printf '%s\n' "$@" | sort | xargs; }
+argent_in() { sorted $(ls "$HOME/$1/skills" | grep '^argent-'); }
+argent_lock() { sorted $(python3 -c 'import json,sys; print(*json.load(open(sys.argv[1]))["skills"])' "$HOME/.agents/.skill-lock.json"); }
+retired_left() { local s; for s in "${ARGENT_RETIRED[@]}"; do [[ -f "$HOME/$1/skills/$s/SKILL.md" ]] && echo "$s"; done | xargs; }
+ensure_core() { "$REPO/scripts/ensure-install.sh" --skills-root "$REPO" --groups core 2>&1 | tail -1; }
+ALL_V034="$(sorted "${ARGENT_V034[@]}")"
+ALL_RETIRED="${ARGENT_RETIRED[*]}"
+
+mkdir -p "$BASE/bin-argent"
+cat > "$BASE/bin-argent/npx" <<NPX
+#!/usr/bin/env bash
+echo "npx \$*" >> "\$HOME/npx.log"
+[[ "\$*" == *"skills add $(sed -n 's/^argent //p' <<<"$PINS") --skill * --agent * "* ]] || exit 0
+for s in ${ARGENT_CURRENT[*]}; do
+  for r in .claude .agents; do mkdir -p "\$HOME/\$r/skills/\$s" && echo "---" > "\$HOME/\$r/skills/\$s/SKILL.md"; done
+done
+NPX
+chmod +x "$BASE/bin-argent/npx"
+PLAIN_PATH="$PATH"
+export PATH="$BASE/bin-argent:$PATH"
+for cmd in "update-install.sh --skip-upstream" "install.sh --groups core"; do
+  export HOME="$BASE/argent-old-${cmd%%.*}"
+  mkdir -p "$HOME/.agents"
+  seed_argent "${ARGENT_V034[@]}"
+  "$REPO"/scripts/$cmd >/dev/null 2>&1
+  check "argent v0.34.0 only, $cmd: all 19 kept in both roots" '[[ "$(argent_in .claude)" == "$ALL_V034" && "$(argent_in .agents)" == "$ALL_V034" ]]'
+  check "argent v0.34.0 only, $cmd: all 19 lock entries kept" '[[ "$(argent_lock)" == "$ALL_V034" ]]'
+  : > "$HOME/npx.log"
+  check "argent v0.34.0 only, $cmd: two ensure --groups core runs print already present and run no npx" '[[ "$(ensure_core)$(ensure_core)" == "amillez plugin: already presentamillez plugin: already present" && ! -s "$HOME/npx.log" ]]'
+  check "argent v0.34.0 only, $cmd: a default ensure then prints updated" '[[ "$(ensure)" == "amillez plugin: updated" ]]'
+  check "argent v0.34.0 only, $cmd: that ensure leaves the 6 current skills in both roots" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" && "$(argent_in .agents)" == "${ARGENT_CURRENT[*]}" ]]'
+  check "argent v0.34.0 only, $cmd: that ensure drops the 16 lock entries" '[[ "$(argent_lock)" == "argent-create-e2e argent-lens argent-metro-debugger" ]]'
+  : > "$HOME/npx.log"
+  check "argent v0.34.0 only, $cmd: the next default ensure prints already present and runs no npx" '[[ "$(ensure)" == "amillez plugin: already present" && ! -s "$HOME/npx.log" ]]'
+done
+export PATH="$PLAIN_PATH"
+
+export HOME="$BASE/argent-copies"
+mkdir -p "$HOME/.agents"
+seed_argent "${ARGENT_V034[@]}"
+seed .claude/skills/argent-targets && seed .claude/skills/argent-ui-testing
+"$REPO/scripts/prune-skills.sh" >/dev/null
+check "argent copies: 2 of 3 replacements in a root prune nothing there" '[[ "$(retired_left .claude)" == "$ALL_RETIRED" ]]'
+seed .claude/skills/argent-profiler
+"$REPO/scripts/prune-skills.sh" >/dev/null
+check "argent copies: all 3 in ~/.claude only prune the 16 there" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" ]]'
+check "argent copies: ~/.agents without them keeps its 19 and the lock" '[[ "$(argent_in .agents)" == "$ALL_V034" && "$(argent_lock)" == "$ALL_V034" ]]'
+check "argent copies: --pending lists the 3 replacements ~/.agents lacks" '[[ "$(sorted $("$REPO/scripts/prune-skills.sh" --pending))" == "$(sorted "$HOME"/.agents/skills/argent-{targets,ui-testing,profiler})" ]]'
+rc=0; "$REPO/scripts/prune-skills.sh" --pending --ready >/dev/null 2>&1 || rc=$?
+check "argent copies: --pending --ready exits 1" '[[ $rc == 1 ]]'
+for s in argent-targets argent-ui-testing argent-profiler; do seed ".agents/skills/$s"; done
+"$REPO/scripts/prune-skills.sh" >/dev/null
+check "argent copies: all 3 in both roots prune the 16 and their lock entries" '[[ "$(argent_in .claude)" == "${ARGENT_CURRENT[*]}" && "$(argent_in .agents)" == "${ARGENT_CURRENT[*]}" && "$(argent_lock)" == "argent-create-e2e argent-lens argent-metro-debugger" ]]'
+
+# The 6 current skills in both roots, the retired argent-qa-e2e folder in ~/.agents only, and its lock entry.
+retired_qa_home() {
+  export HOME="$1"
+  mkdir -p "$HOME/.agents"
+  seed_argent "${ARGENT_CURRENT[@]}" argent-qa-e2e
+  rm -r "$HOME/.claude/skills/argent-qa-e2e"
+}
+set_lock() { python3 -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["skills"][sys.argv[2]]={"source":sys.argv[3]}; json.dump(d,open(p,"w"))' "$HOME/.agents/.skill-lock.json" "$1" "$2"; }
+not_pending() { local rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?; [[ $rc == 1 ]]; }
+
+# A symlink, given by its name in ~/.claude/skills and its text, leads to or through the retired folder.
+while read -r name text; do
+  retired_qa_home "$BASE/argent-link-$name"
+  ln -s "${text/#\~/$HOME}" "$HOME/.claude/skills/$name"
+  before="$(readlink "$HOME/.claude/skills/$name")"
+  "$REPO/scripts/prune-skills.sh" >/dev/null 2>"$HOME/prune.err"
+  check "symlink $name -> $text: link, retired folder, and lock entry stay" '[[ "$(readlink "$HOME/.claude/skills/$name")" == "$before" && -f "$HOME/.claude/skills/$name/SKILL.md" && -f "$HOME/.agents/skills/argent-qa-e2e/SKILL.md" ]] && argent_lock | grep -qw argent-qa-e2e'
+  check "symlink $name -> $text: link and folder reported, nothing pending" 'grep -qF "skip: $HOME/.claude/skills/$name is a symlink to $before" "$HOME/prune.err" && grep -qF "skip: $HOME/.agents/skills/argent-qa-e2e stays" "$HOME/prune.err" && not_pending'
+done <<'LINKS'
+argent-qa-e2e ../../.agents/skills/argent-qa-e2e
+my-qa ~/.agents/skills/argent-qa-e2e
+my-lens ../../.agents/skills/argent-qa-e2e/../argent-lens
+LINKS
+
+retired_qa_home "$BASE/argent-link-elsewhere"
+ln -s "$HOME/gone" "$HOME/.claude/skills/argent-tv-interact" && ln -s ../../.agents/skills/argent-lens "$HOME/.claude/skills/my-lens"
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>"$HOME/prune.err"
+check "symlinks that lead elsewhere or nowhere: both stay and are reported, the retired folder moves" '[[ -L "$HOME/.claude/skills/argent-tv-interact" && -L "$HOME/.claude/skills/my-lens" && ! -e "$HOME/.agents/skills/argent-qa-e2e" ]] && grep -qF "skip: $HOME/.claude/skills/argent-tv-interact is a symlink" "$HOME/prune.err" && grep -qF "skip: $HOME/.claude/skills/my-lens is a symlink" "$HOME/prune.err"'
+
+# The symlink in ~/.claude/skills points at ~/via, a symlink outside the roots.
+retired_qa_home "$BASE/argent-link-indirect"
+ln -s "$HOME/.agents/skills/argent-qa-e2e/../argent-lens" "$HOME/via" && ln -s "$HOME/via" "$HOME/.claude/skills/my-lens"
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>"$HOME/prune.err"
+check "symlink my-lens -> ~/via -> argent-qa-e2e/../argent-lens: both links, the retired folder, and its lock entry stay" '[[ "$(readlink "$HOME/.claude/skills/my-lens")" == "$HOME/via" && "$(readlink "$HOME/via")" == "$HOME/.agents/skills/argent-qa-e2e/../argent-lens" && -f "$HOME/.claude/skills/my-lens/SKILL.md" && -f "$HOME/.agents/skills/argent-qa-e2e/SKILL.md" ]] && argent_lock | grep -qw argent-qa-e2e'
+check "symlink my-lens -> ~/via -> argent-qa-e2e/../argent-lens: folder reported, nothing pending" 'grep -qF "skip: $HOME/.agents/skills/argent-qa-e2e stays, because the symlink $HOME/.claude/skills/my-lens" "$HOME/prune.err" && not_pending'
+
+retired_qa_home "$BASE/argent-link-indirect-elsewhere"
+ln -s "$HOME/.agents/skills/argent-lens" "$HOME/via" && ln -s "$HOME/via" "$HOME/.claude/skills/my-lens"
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+check "symlink my-lens -> ~/via -> argent-lens: the link still works, the retired folder and its lock entry go" '[[ -f "$HOME/.claude/skills/my-lens/SKILL.md" && ! -e "$HOME/.agents/skills/argent-qa-e2e" && "$(argent_lock)" == "${ARGENT_CURRENT[*]}" ]]'
+
+for kind in cycle 41-hops; do
+  retired_qa_home "$BASE/argent-link-$kind"
+  if [[ "$kind" == cycle ]]; then
+    ln -s hop2 "$HOME/hop1" && ln -s hop1 "$HOME/hop2"
+  else
+    for i in {1..40}; do ln -s "hop$((i + 1))" "$HOME/hop$i"; done
+    ln -s .agents/skills/argent-lens "$HOME/hop41"
+  fi
+  ln -s "$HOME/hop1" "$HOME/.claude/skills/my-hops"
+  "$REPO/scripts/prune-skills.sh" >/dev/null 2>"$HOME/prune.err"
+  check "symlink into a chain that can't be traced ($kind): link, retired folder, and lock entry stay and are reported, nothing pending" '[[ -L "$HOME/.claude/skills/my-hops" && -f "$HOME/.agents/skills/argent-qa-e2e/SKILL.md" ]] && argent_lock | grep -qw argent-qa-e2e && grep -qF "skip: $HOME/.agents/skills/argent-qa-e2e stays, because the symlink $HOME/.claude/skills/my-hops" "$HOME/prune.err" && not_pending'
+done
+
+export PATH="$BASE/bin-argent:$PATH"
+export HOME="$BASE/argent-held"
+mkdir -p "$HOME/.agents"
+seed_argent "${ARGENT_V034[@]}"
+"$REPO/scripts/install.sh" --skip-upstream >/dev/null 2>&1
+for s in "${ARGENT_RETIRED[@]}"; do
+  for r in .claude .agents; do ln -s "$HOME/$r/skills/$s" "$HOME/$r/skills/my-$s"; done
+done
+rm "$HOME/.agents/.skill-lock.json"
+check "v0.34.0 with a symlink to every retired folder and no lock: ensure --groups core prints already present" '[[ "$(ensure_core)" == "amillez plugin: already present" ]]'
+check "v0.34.0 with a symlink to every retired folder and no lock: a default ensure prints updated" '[[ "$(ensure)" == "amillez plugin: updated" ]]'
+check "v0.34.0 with a symlink to every retired folder and no lock: the 6 current skills are installed, the 16 folders stay" '[[ "$(argent_in .claude)" == "$(sorted "${ARGENT_CURRENT[@]}" "${ARGENT_RETIRED[@]}")" && "$(argent_in .agents)" == "$(argent_in .claude)" ]]'
+check "v0.34.0 with a symlink to every retired folder and no lock: the next ensure prints already present" '[[ "$(ensure)" == "amillez plugin: already present" ]]'
+export PATH="$PLAIN_PATH"
+
+retired_qa_home "$BASE/argent-case-lock"
+set_lock ARGENT-QA-E2E me/skills
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+check "lock key ARGENT-QA-E2E from another source: the folder and both lock entries stay, nothing pending" '[[ -f "$HOME/.agents/skills/argent-qa-e2e/SKILL.md" && "$(argent_lock)" == "$(sorted "${ARGENT_CURRENT[@]}" argent-qa-e2e ARGENT-QA-E2E)" ]] && not_pending'
+
+if [[ -d "$HOME/.AGENTS" ]]; then
+  retired_qa_home "$BASE/argent-case-folder"
+  mv "$HOME/.agents/skills/argent-qa-e2e" "$HOME/.agents/skills/ARGENT-QA-E2E"
+  "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+  check "folder ARGENT-QA-E2E: moved, and its lock entry dropped" '[[ ! -e "$HOME/.agents/skills/argent-qa-e2e" && "$(argent_lock)" == "${ARGENT_CURRENT[*]}" ]]'
+
+  retired_qa_home "$BASE/argent-case-link"
+  ln -s "$HOME/.AGENTS/Skills/Argent-QA-e2e" "$HOME/.claude/skills/my-qa"
+  "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+  check "symlink to .AGENTS/Skills/Argent-QA-e2e: link and folder stay" '[[ -L "$HOME/.claude/skills/my-qa" && -f "$HOME/.claude/skills/my-qa/SKILL.md" ]]'
+
+  retired_qa_home "$BASE/argent-case-root"
+  rm -r "$HOME/.claude/skills" && ln -s "$HOME/.AGENTS/Skills" "$HOME/.claude/skills"
+  check "~/.claude/skills -> ~/.AGENTS/Skills: the folder is pending once" '[[ "$("$REPO/scripts/prune-skills.sh" --pending | grep -c "/argent-qa-e2e$")" == 1 ]]'
+  rc=0; "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1 || rc=$?
+  check "~/.claude/skills -> ~/.AGENTS/Skills: the prune moves it once, drops its lock entry, and exits 0" '[[ $rc == 0 && ! -e "$HOME/.agents/skills/argent-qa-e2e" && "$(argent_lock)" == "${ARGENT_CURRENT[*]}" ]] && not_pending'
+
+  retired_qa_home "$BASE/userhome"
+  mv "$HOME/.agents" "$HOME/relocated" && ln -s "$BASE/USERHOME/relocated" "$HOME/.agents"
+  "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+  check "~/.agents -> USERHOME/relocated with HOME userhome: the folder moves, its lock entry goes, nothing pending" '[[ ! -e "$HOME/relocated/skills/argent-qa-e2e" && "$(argent_lock)" == "${ARGENT_CURRENT[*]}" ]] && not_pending'
+
+  retired_qa_home "$BASE/userhome-backup"
+  mkdir "$HOME/backup" && ln -s "$BASE/USERHOME-BACKUP/backup" "$HOME/.agent-work-skill-prune-backup"
+  rc=0; "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1 || rc=$?
+  check "backup dir -> USERHOME-BACKUP/backup with HOME userhome-backup: the folder moves there" '[[ $rc == 0 && -f "$HOME/backup/$(date +%F)/.agents/skills/argent-qa-e2e/SKILL.md" ]]'
+
+  export HOME="$BASE/case-installed"
+  mkdir -p "$HOME/.codex"
+  "$REPO/scripts/install.sh" --skip-upstream >/dev/null 2>&1
+  ln -s "$HOME/.AGENTS/Skills" "$HOME/.codex/skills"
+  python3 -c 'import json,sys; m=json.load(open(sys.argv[1])); m["prune"]=[{"id":"t","names":["Orchestrate-Agents"],"roots":["~/.codex/skills","~/.claude/skills"]}]; json.dump(m,open(sys.argv[2],"w"))' "$REPO/manifest.json" "$HOME/guard-manifest.json"
+  "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+  "$REPO/scripts/prune-skills.sh" --manifest "$HOME/guard-manifest.json" >/dev/null 2>&1
+  check "installed orchestrate-agents: kept behind ~/.codex/skills -> ~/.AGENTS/Skills and when listed as Orchestrate-Agents" 'has_skill orchestrate-agents'
+else
+  echo "skip: 7 letter-case checks need a case-insensitive disk"
+fi
+
+# prune.log must be a file of its own, so no log line lands outside HOME.
+for kind in symlink hardlink; do
+  retired_qa_home "$BASE/argent-log-$kind"
+  mkdir -p "$HOME/.agent-work-skill-prune-backup"
+  echo "external file" > "$BASE/external-$kind"
+  [[ "$kind" == symlink ]] && flag=-s || flag=
+  ln $flag "$BASE/external-$kind" "$HOME/.agent-work-skill-prune-backup/prune.log"
+  rc=0; "$REPO/scripts/prune-skills.sh" --pending >/dev/null 2>&1 || rc=$?
+  check "prune.log is a $kind to a file outside HOME: --pending exits 2" '[[ $rc == 2 ]]'
+  rc=0; "$REPO/scripts/prune-skills.sh" >/dev/null 2>&1 || rc=$?
+  check "prune.log is a $kind to a file outside HOME: the prune exits 2, moves nothing, and leaves that file alone" '[[ $rc == 2 && -f "$HOME/.agents/skills/argent-qa-e2e/SKILL.md" && "$(cat "$BASE/external-$kind")" == "external file" ]]'
+done
+
+retired_qa_home "$BASE/argent-agents-outside"
+seed .claude/skills/argent-qa-e2e
+mv "$HOME/.agents" "$BASE/outside-agents" && ln -s "$BASE/outside-agents" "$HOME/.agents"
+cp "$BASE/outside-agents/.skill-lock.json" "$BASE/outside-lock.before"
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>&1
+check "~/.agents outside HOME: the ~/.claude copy moves, the folder and lock outside stay as they were" '[[ ! -e "$HOME/.claude/skills/argent-qa-e2e" && -f "$BASE/outside-agents/skills/argent-qa-e2e/SKILL.md" ]] && cmp -s "$BASE/outside-agents/.skill-lock.json" "$BASE/outside-lock.before"'
+
+seed .claude/skills/argent-qa-e2e && rm -r "$BASE/outside-agents/skills/argent-qa-e2e"
+"$REPO/scripts/prune-skills.sh" >/dev/null 2>"$HOME/prune.err"
+check "~/.agents outside HOME with no retired folder left to hold the lock: the lock still stays as it was and is reported" '[[ ! -e "$HOME/.claude/skills/argent-qa-e2e" ]] && cmp -s "$BASE/outside-agents/.skill-lock.json" "$BASE/outside-lock.before" && grep -qF "resolves outside HOME, lock left as is" "$HOME/prune.err"'
 
 export HOME="$BASE/prune-alias"
 mkdir -p "$HOME/.codex"

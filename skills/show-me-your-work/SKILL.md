@@ -64,7 +64,7 @@ Correct the log, not the story. The audit never edits or removes a row, even an 
 
 ## Cross-model review of the trail
 
-Before handing back, spawn a subagent on a different model family from the one that did the work. Self-review is not a substitute. The subagent reads the audit trail and the run's session log, then flags what Agustín should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky.
+Before handing back, spawn a subagent on a different model family from the one that did the work. Self-review is not a substitute. The subagent reads the audit trail and the run's session log, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky.
 
 - The reviewer is always Codex on GPT 6.2 Sol High, read-only, for Claude Code work. Launch it inside your own Orca worktree session (`orca agent launch --worktree path:<your worktree>`), never in a new child worktree, with `--agent codex --model gpt-6.2-sol --effort high` per [Orca launches](../amillez-mode/references/orca-launch.md#run-a-review-in-the-same-worktree). The brief states that the reviewer is read-only, since Orca tabs run without a sandbox.
 - These lanes follow the Review row of the [agent use policy](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#1-coding-host-routing). When the policy changes a lane, the policy wins.
@@ -74,7 +74,7 @@ The reviewer looks for:
 - Decisions logged with weak or absent evidence.
 - Verification steps skipped or claimed without proof in the session log.
 - Choices that look risky in hindsight (premature, scope-creeping, papering over a symptom).
-- Gaps Agustín would otherwise miss on a casual skim.
+- Gaps the user would otherwise miss on a casual skim.
 
 Every reply for a run that produced a trail ends with an "Attention" section. Lead with the reviewer's model on its own line (`reviewed by <model>`), then list each flag pointing to specific rows or moments. "No flags" is a valid value. The model name is not.
 
