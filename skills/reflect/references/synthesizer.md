@@ -34,6 +34,8 @@ Keep (durable patterns):
 - "skill-bundled scripts run under bun with own lockfile, not pnpm workspace"
 - "path-shaped triggers belong in `paths:`, not description prose"
 
+In the format below, a person with merge rights is a human who can merge into the PR's base branch, so a bot or agent comment never counts, and the parent pauses and asks when it is unsure.
+
 Output exactly the format below. No preamble, no narration. One sentence per cell. A reviewer should read each Problem/Proposal pair in 5 seconds.
 
 ## Accepted
@@ -44,7 +46,7 @@ Output exactly the format below. No preamble, no narration. One sentence per cel
 | <skill existed but didn't trigger> | <tune the skill's description so it fires next time> | <tune description: <skill path>> |
 | <new pattern, no existing skill is a real home> | <propose a new skill> | <new skill: <kebab-name>> |
 
-One row per finding. Agustín approves row by row in PR review.
+One row per finding. A person with merge rights on the repo approves row by row in PR review.
 
 ## Rejected
 

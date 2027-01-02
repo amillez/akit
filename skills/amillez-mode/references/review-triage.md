@@ -1,6 +1,6 @@
 # Review triage
 
-Use this reference when the [Babysit](../playbooks/babysit.md) playbook, or any pass sent back with review comments, handles comments from automated reviewers (review bots, agentic security review, lint bots). It does not apply to Agustín's comments. Those are always applied as they appear. The goal is not to ignore automated review by default. The goal is to stop treating every automated comment as a required code change.
+Use this reference when the [Babysit](../playbooks/babysit.md) playbook, or any pass sent back with review comments, handles comments from automated reviewers (review bots, agentic security review, lint bots). It does not apply to comments from people with merge rights on the repo, per **Merge rights** in [`SKILL.md`](../SKILL.md#autonomy). Those are always applied as they appear. The goal is not to ignore automated review by default. The goal is to stop treating every automated comment as a required code change.
 
 ## Decision rubric
 
@@ -8,7 +8,7 @@ Classify each automated review thread before acting. When a finding claims break
 
 - `fix`: The comment identifies a plausible correctness, security, privacy, data loss, auth, billing, migration, idempotency, race, or shipped-behavior issue. Fix it in the lowest owning PR, then reply with the commit SHA and resolve the thread.
 - `dismiss`: The comment matches a documented low-risk noisy pattern, and the current code/context proves the concern does not need a code change. Reply with a short reason and resolve the thread.
-- `ask`: The comment is novel, high-severity, security/privacy/data-related, or ambiguous. Report it for Agustín instead of guessing.
+- `ask`: The comment is novel, high-severity, security/privacy/data-related, or ambiguous. Report it for a person with merge rights on the repo instead of guessing.
 
 When in doubt, ask. Skipping a noisy code-quality comment is cheap; skipping a real data or security bug is not.
 
@@ -58,11 +58,11 @@ Use `candidate` for one or two examples. Use `recurring` after multiple real dis
 - Do not skip when: The invariant is assumed but not enforced, depends on timing, or crosses async/state boundaries where values can diverge.
 - Example signal: Comments about missing max-height on an inner popover when the shared popover enforces viewport bounds, or nullable values where the local checked value and passed value share the same source.
 
-### Owner-declared follow-up or deferred cleanup
+### Declared follow-up or deferred cleanup
 
 - Confidence: candidate
-- Skip when: The PR owner explicitly says the issue is a known follow-up, the behavior is not made worse by the current PR, and the comment is not about a high-risk area.
-- Do not skip when: The agent is acting without owner input, the issue is medium/high severity product behavior, or deferring would merge a new regression.
+- Skip when: A person with merge rights on the repo explicitly says the issue is a known follow-up, the behavior is not made worse by the current PR, and the comment is not about a high-risk area.
+- Do not skip when: The agent is acting without that person's input, the issue is medium/high severity product behavior, or deferring would merge a new regression.
 - Example signal: "I'll worry about that later" or "we'll delete this eventually".
 
 ### Self-withdrawn or explicit false-positive rule comments
@@ -81,7 +81,7 @@ Do not auto-skip these categories, even if a previous PR dismissed something sim
 - Migration, schema, idempotency, concurrency, and cross-system behavior findings.
 - Comments where the suggested fix is small and clearly reduces risk without changing product intent.
 
-Historical data showed humans sometimes dismiss security/data-flow comments. Treat those as owner judgment calls, not team-wide skip rules.
+Historical data showed humans sometimes dismiss security/data-flow comments. Each of those is a judgment call for a person with merge rights on the repo, not a team-wide skip rule.
 
 ## Candidate learnings from recent babysits
 

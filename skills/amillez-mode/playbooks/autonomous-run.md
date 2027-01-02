@@ -2,7 +2,7 @@
 
 **You own the exit condition. Define done, then drive to it without stopping.**
 
-1. State the exit condition as a checkable predicate before the first iteration (tests green, repro fixed, all N PRs merge-ready, pixel diff zero). Merge-ready is the ceiling for PR predicates, since only Agustín merges.
+1. State the exit condition as a checkable predicate before the first iteration (tests green, repro fixed, all N PRs merge-ready, pixel diff zero). Merge-ready is the ceiling for PR predicates, since agents never merge and only a person with merge rights on the repo can give the say-so.
 2. Pick the wake mechanism. An event to wait on (CI, a review, a merge, a ref advancing) comes from the dispatcher's settle-watch and GitHub listeners, which send you back when it fires. End the iteration with a report that names the event you are waiting on. Work with no external event keeps iterating in the same session. Do not start `/loop`, a background sleep loop, or your own poller.
 3. Each iteration makes the smallest change the evidence justifies, verifies it against the predicate, commits if it advanced, and discards changes that didn't help. Belt-and-suspenders that "might help" gets reverted, not left to ride.
    Sequence the work per [Sequence Work into Verifiable Units](../principles/sequence-verifiable-units.md), verifying each unit before the next instead of batching checks at the end.

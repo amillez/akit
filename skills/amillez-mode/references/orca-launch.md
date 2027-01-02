@@ -1,12 +1,12 @@
 # Orca launches
 
-Every coding session starts through Orca, with or without orchestration, so Agustín and every bot can reach it. This covers Claude Code (`--agent claude`), the Grok CLI at xhigh (`--agent grok`), and Codex (`--agent codex`). A review runs inside the same Orca worktree session as the main agent, as a second agent tab. Never start a session with a direct `claude`, `claude -p`, `codex exec`, or `grok -p` call. Host routing lives in [agent-use-policy §1](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#1-coding-host-routing). Pick the lane and its flags from the lane table in [`SKILL.md`](../SKILL.md#subagents-and-model-lanes).
+Every coding session starts through Orca, with or without orchestration, so the user and every bot can reach it. This covers Claude Code (`--agent claude`), the Grok CLI at xhigh (`--agent grok`), and Codex (`--agent codex`). A review runs inside the same Orca worktree session as the main agent, as a second agent tab. Never start a session with a direct `claude`, `claude -p`, `codex exec`, or `grok -p` call. Host routing lives in [agent-use-policy §1](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#1-coding-host-routing). Pick the lane and its flags from the lane table in [`SKILL.md`](../SKILL.md#subagents-and-model-lanes).
 
 Orca flag syntax verified with Orca 1.4.237 on `agent-m1` on 2026-10-24. The model ids `gpt-6.2-sol` (Codex 0.171.0, high) and `claude-fable-5-2` (Claude Code 2.1.329, medium) were launched through Orca on `agent-m1` on 2026-11-20. The Fable banner read "Fable 5.2 with medium effort", and the agent replied "claude-fable-5-2". Check `orca agent launch --help` when they drift. The Grok CLI has its own stamp in [Launch the Grok lane](#launch-the-grok-lane).
 
 ## Start a session in a worktree
 
-Pick the host first per [Pick a host](#pick-a-host). Orca holds one project per repo, registered once by its main clone. Each session is a worktree under that project. `akit`, `ai-eng-practices`, `rn-bedrock`, and `favvy-app` are already registered. Register a new repo once with `orca repo add --path ~/agent-work/<repo> --json`. Never `orca repo add` a worktree path. That adds a second entry to the repo's project and can rename the project after the worktree. Orca has no `orca repo rm`, so an entry added by mistake stays until `orca project setup-delete --setup <repo id> --force --json` removes it.
+Pick the host first per [Pick a host](#pick-a-host). Orca holds one project per repo, registered once by its main clone. Each session is a worktree under that project. Check `orca repo list` for the repos that are already registered. Register a new repo once with `orca repo add --path ~/agent-work/<repo> --json`. Never `orca repo add` a worktree path. That adds a second entry to the repo's project and can rename the project after the worktree. Orca has no `orca repo rm`, so an entry added by mistake stays until `orca project setup-delete --setup <repo id> --force --json` removes it.
 
 ```bash
 W=$(orca worktree create --repo name:<repo> --name <slug> --no-parent --json | jq -r .result.worktree.path)
@@ -124,16 +124,16 @@ For Codex-authored work, swap in `--agent claude --model claude-opus-5-6 --effor
 
 ## Pick a host
 
-Fleet sessions run on two Orca hosts. The limits the host rules use live in this table, so change a limit here and in Ben's script, nowhere else.
+Fleet sessions run on two Orca hosts. The limits the host rules use live in this table, so change a limit here and in the health check script, nowhere else.
 
 | Host | Orca selector | Owner | Role | Health check | Disk floor (hard stop) | Simulator cap |
 | --- | --- | --- | --- | --- | --- | --- |
 | `agent-m1` | this machine (no flag) | The bots | Default for bot sessions | `bash ~/agent-work/bin/host-health.sh` | 30 GB free | 1 Android emulator, per [agent-use-policy §12](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#12-orca-hosts-and-resource-limits) |
-| The M4 | `--environment m4` | Agustín, his day-job laptop | Overflow for bots, any time | `bash ~/orca/host-health.sh` | 30 GB free | 2 iOS simulators and 1 Android emulator in total, Agustín's and the bots' together |
+| The M4 | `--environment m4` | The host owner, his day-job laptop | Overflow for bots, any time | `bash ~/orca/host-health.sh` | 30 GB free | 2 iOS simulators and 1 Android emulator in total, the host owner's and the bots' together |
 
 A host is busy (soft) when its load per core is 1.0 or more, its free memory is under 15%, or it uses more than 6 GB of swap. When a host is blocked, recheck every 5 minutes for up to 2 hours.
 
-Ben owns the health check script on both hosts. It prints one JSON line with `host`, `disk_free_gb`, `load_per_core`, `mem_free_pct`, `swap_used_gb`, `ios_booted`, `android_running`, `caps`, `ios_slots_free`, `android_slots_free`, `auth`, `status` (`ok`, `busy`, or `blocked`), and `reasons`. It exits 0 for `ok` or `busy`, 1 for `blocked`, and 2 on a script error. Add `--human` for a readable summary. Add `--disk-only` for a cheap disk-floor check, such as right before a native build. The device counts include every simulator and emulator on the host, whoever started it. Its `auth` field can falsely report `logged-out`, so that field alone is never a reason to block a session. Confirm first with `grok models`, or the matching command for the other CLI, `claude auth status` or `codex login status`.
+Whoever maintains the hosts' health check owns the script on both hosts. It prints one JSON line with `host`, `disk_free_gb`, `load_per_core`, `mem_free_pct`, `swap_used_gb`, `ios_booted`, `android_running`, `caps`, `ios_slots_free`, `android_slots_free`, `auth`, `status` (`ok`, `busy`, or `blocked`), and `reasons`. It exits 0 for `ok` or `busy`, 1 for `blocked`, and 2 on a script error. Add `--human` for a readable summary. Add `--disk-only` for a cheap disk-floor check, such as right before a native build. The device counts include every simulator and emulator on the host, whoever started it. Its `auth` field can falsely report `logged-out`, so that field alone is never a reason to block a session. Confirm first with `grok models`, or the matching command for the other CLI, `claude auth status` or `codex login status`.
 
 The script does not check the JS toolchain. Before a build or install that needs Node, check it yourself on the same host:
 
@@ -159,7 +159,7 @@ orca terminal close --environment m4 --terminal "$h" --tab --json
 - The exit code does not reach `orca terminal read`, so read `status` from the JSON line.
 - Don't add `; exit` to the command. A terminal that exits returns no output to `orca terminal read`.
 
-Android work is the likeliest to hit the disk stop. One Android build worktree takes about 9 GB, and on 2026-10-24 `agent-m1` had about 34 GB free and the M4 about 40 GB. One Android build can take either host below its floor. Before an Android task, run the [worktree cleanup](../playbooks/worktree-cleanup.md) for finished worktrees first. Right before each native build, run the host's health check from the Pick a host table above, with `--disk-only`. A host whose script ignores the flag still prints `status` and `disk_free_gb`. Native builds include Android and iOS builds, `expo prebuild`, and `pod install`. If free disk is under the host's floor, run the [worktree cleanup](../playbooks/worktree-cleanup.md) and check again. If it is still under the floor, don't start that leg. Mark it unproven, never as passed, report it so the dispatcher pings Ben, and carry on with the rest of the session.
+Android work is the likeliest to hit the disk stop. One Android build worktree takes about 9 GB, and on 2026-10-24 `agent-m1` had about 34 GB free and the M4 about 40 GB. One Android build can take either host below its floor. Before an Android task, run the [worktree cleanup](../playbooks/worktree-cleanup.md) for finished worktrees first. Right before each native build, run the host's health check from the Pick a host table above, with `--disk-only`. A host whose script ignores the flag still prints `status` and `disk_free_gb`. Native builds include Android and iOS builds, `expo prebuild`, and `pod install`. If free disk is under the host's floor, run the [worktree cleanup](../playbooks/worktree-cleanup.md) and check again. If it is still under the floor, don't start that leg. Mark it unproven, never as passed, report it so the dispatcher alerts whoever maintains the health check, and carry on with the rest of the session.
 
 ### Route a bot session
 
@@ -167,32 +167,32 @@ Android work is the likeliest to hit the disk stop. One Android build worktree t
 2. If `agent-m1` is `blocked` or `busy`, run the [worktree cleanup](../playbooks/worktree-cleanup.md) on it for finished worktrees, then check again.
 3. If `agent-m1` is still not `ok`, check the M4. If the M4 is `blocked` or `busy`, run the worktree cleanup there for finished bot worktrees only, then check again. If the M4 is `ok`, launch there with `--environment m4`, per [Run on the M4](#run-on-the-m4), which names the Grok exception.
 4. If neither host is `ok`, wait and recheck at the interval above, from a background shell loop. A recheck runs the health check only, never a model.
-5. When the wait limit runs out, message Agustín once with each host's `--human` output. A coding agent reports the message to its dispatcher instead of sending it.
+5. When the wait limit runs out, message the host owner and the user who asked for the work once with each host's `--human` output. A coding agent reports the message to its dispatcher instead of sending it.
 
 Disk is a hard stop. Never start a session on a `blocked` host. `busy` is soft. A short, urgent fix may still run on a `busy` host.
 
 ### Respect the simulator cap
 
-Before you boot a simulator or emulator, run the check. When `ios_slots_free` or `android_slots_free` is a number, boot that kind of device only while it is above 0. `null` means the host has no cap for that kind. On `agent-m1`, `ios_slots_free` is `null` and `android_slots_free` is a number. On the M4 both are numbers, and the counts include Agustín's devices. When the M4 is full, run the simulator task on `agent-m1` or wait. Shut down only the devices your session booted.
+Before you boot a simulator or emulator, run the check. When `ios_slots_free` or `android_slots_free` is a number, boot that kind of device only while it is above 0. `null` means the host has no cap for that kind. On `agent-m1`, `ios_slots_free` is `null` and `android_slots_free` is a number. On the M4 both are numbers, and the counts include the host owner's devices. When the M4 is full, run the simulator task on `agent-m1` or wait. Shut down only the devices your session booted.
 
 Every host runs slim devices. Use stock only when the task needs what slim disables, per the [`simfleet`](../../simfleet/SKILL.md#rules) rules. Policy source is [agent-use-policy §12](https://github.com/amillez/ai-eng-practices/blob/main/policies/agent-use-policy.md#12-orca-hosts-and-resource-limits).
 
 ### Use the M4 as a guest
 
-Bots may use the M4 at any time, whether or not Agustín is using it. Only its health check stops them.
+Bots may use the M4 at any time, whether or not the host owner is using it. Only its health check stops them.
 
-- Touch only the Orca worktree folder. Never touch Agustín's own repos, checkouts, or credentials. Worktree cleanup on the M4 removes only bot worktrees on `agent/<bot>/` branches.
+- Touch only the Orca worktree folder. Never touch the host owner's own repos, checkouts, or credentials. Worktree cleanup on the M4 removes only bot worktrees on `agent/<bot>/` branches.
 - Copy no fleet secrets to the M4. Sessions there use the `git`, `gh`, and agent CLI logins already on it.
 
-### Warn on Agustín's sessions
+### Warn on the host owner's sessions
 
-Agustín picks the host for his own sessions. The routing above is for bots. Before you launch a session for him, run the check with `--human` on the host he picked and show him the summary as a warning. Launch anyway.
+The host owner picks the host for his own sessions. The routing above is for bots. Before you launch a session for him, run the check with `--human` on the host he picked and show him the summary as a warning. Launch anyway.
 
 ### Run on the M4
 
 Add `--environment m4` to every `orca` call, including `terminal read`, `wait`, and `close`, since terminal handles belong to the server that issued them. The `--worktree path:` must exist on the M4. The exception is `orca agent launch --agent grok`, which fails with `--environment m4` from `agent-m1`, per the note at the end of this section.
 
-Never change global settings on the M4. That covers Orca's per-agent default arguments, `~/.claude/settings.json`, and the Codex and Grok configs, which all belong to Agustín. `orca agent launch` passes no extra CLI flags, so a Claude Code or Codex bot session on the M4 starts its CLI with the skip-permissions flag in an Orca terminal, then gets its brief.
+Never change global settings on the M4. That covers Orca's per-agent default arguments, `~/.claude/settings.json`, and the Codex and Grok configs, which all belong to the host owner. `orca agent launch` passes no extra CLI flags, so a Claude Code or Codex bot session on the M4 starts its CLI with the skip-permissions flag in an Orca terminal, then gets its brief.
 
 The Grok CLI differs. Orca adds `--permission-mode bypassPermissions` for `--agent grok` on the M4 too, so a Grok session started with `orca agent launch` or `worker-start` needs no flag. Only the manual `orca terminal create --command grok` path passes the flag.
 
@@ -207,7 +207,7 @@ orca terminal send --environment m4 --terminal "$h" --text "Use amillez-mode fir
 - Before you send the brief, check that the banner shows the expected model and `bypass permissions on`.
 - Start Codex with `--dangerously-bypass-approvals-and-sandbox`, the flag Orca adds on `agent-m1`, plus the lane's model flags.
 - To start the Grok CLI through `orca terminal create`, pass `--permission-mode bypassPermissions`. The M4's `~/.grok/config.toml` already sets xhigh, so the command does not pass it. Starting the CLI first and sending the brief after passed end to end on `agent-m1`. Run locally on the M4, the flow showed the banner `Grok 4.7 (xhigh) · always-approve` and delivered the brief, but the M4 Grok account's free usage limit blocked the reply.
-- Agustín's own sessions keep their permission prompts. Turn prompts off only for a bot session launched through Orca.
+- The host owner's own sessions keep their permission prompts. Turn prompts off only for a bot session launched through Orca.
 
 Select the M4 by its name, `m4`, not by id. Each machine keeps its own pairing store, so an environment id copied from another machine does not resolve here. `orca host list --json` prints the selector for each host this machine can reach.
 
